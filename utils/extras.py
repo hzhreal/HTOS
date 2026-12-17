@@ -11,11 +11,19 @@ def generate_random_string(length: int) -> str:
 
 def randify_path(rand_str: str, p: str) -> str:
     stem, ext = os.path.splitext(p)
-    return f"{stem}_{rand_str}{ext}"
+    if ext == ".bin":
+        s = f"{stem}_{rand_str}{ext}"
+    else:
+        s = f"{p}_{rand_str}"
+    return s
 
 def derandify_path(p: str) -> str:
     stem, ext = os.path.splitext(p)
-    return stem.rsplit("_", 1)[0] + ext
+    if ext == ".bin":
+        s = stem.rsplit("_", 1)[0] + ext
+    else:
+        s = p.rsplit("_", 1)[0]
+    return s
 
 def completed_print(names: Sequence[Sequence[str]] | Sequence[str], pos: int = EMBED_DESC_LIMIT // 4) -> str:
     assert pos > 0
