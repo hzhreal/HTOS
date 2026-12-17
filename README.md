@@ -131,10 +131,10 @@ That is, if you want to make modifications to the savegame without corrupting it
 **Grand Theft Auto V (PS4)**: Only money quick cheat is implemented.  
 **Nioh 2 (PS4)**: Checksum fix is for version 01.27 only.  
 **No Man's Sky (PS4)**: Only `savedata.hg` is implemented.  
-**Payday 2: Crimewave Edition (PS4)**: Only latest save version is supported.
+**Payday 2: Crimewave Edition (PS4)**: Only latest save version is supported.  
 **Prince of Persia: The Lost Crown (PS4)**: Only `PopSaveGameSlot*.AlkSave` is implemented.  
 **Red Dead Redemption 2 (PS4)**: Only money quick cheat is implemented.  
-**Samurai Warriors 4-II (PS4)**: Only latest save version is supported.
+**Samurai Warriors 4-II (PS4)**: Only latest save version is supported.  
 **Terraria (PS4)**: Only `.plr` and some `.wld` are implemented.  
 **Xenoverse 2 (PS4)**: The conversion will only make the savegame work on the PC save editor.  
 
