@@ -405,6 +405,7 @@ embpingsuccess = discord.Embed(
     title=(
         "FTP: **{ftp_result}**\n"
         "CECIE: **{socket_result}**\n"
+        "PLATFORM: **{platform}**\n"
         "Active instances: **{instances_len}**/**{maximum_instances}**\n"
         "Latency: **{latency: .2f}** ms"
     ),
@@ -415,6 +416,7 @@ embpingfail = discord.Embed(
     title=(
         "FTP: **{ftp_result}**\n"
         "CECIE: **{socket_result}**\n"
+        "PLATFORM: **{platform}**\n"
         "Active instances: **{instances_len}**/**{maximum_instances}**\n"
         "Latency: **{latency: .2f}** ms"
     ),

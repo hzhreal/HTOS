@@ -71,7 +71,8 @@ PORT_FTP = int(os.getenv("FTP_PORT"))
 PORT_CECIE = int(os.getenv("CECIE_PORT"))
 MOUNT_LOCATION = os.getenv("MOUNT_PATH")
 PS_UPLOADDIR = os.getenv("UPLOAD_PATH")
-CECIE_PS5 = os.getenv("CECIE_PLATFORM").upper() == "PS5"
+CECIE_PLATFORM = os.getenv("CECIE_PLATFORM").upper()
+CECIE_PS5 = CECIE_PLATFORM == "PS5"
 STORED_SAVES_FOLDER = os.getenv("STORED_SAVES_FOLDER_PATH")
 APP_PROFILES_PATH = "profiles.json"
 APP_SETTINGS_PATH = "settings.json"
@@ -87,6 +88,9 @@ DATABASENAME_THREADS = "valid_threads.db"
 DATABASENAME_ACCIDS = "account_ids.db"
 DATABASENAME_BLACKLIST = "blacklist.db"
 TOKEN = os.getenv("TOKEN")
+
+if CECIE_PLATFORM not in ("PS4", "PS5"):
+    raise ValueError("Invalid CECIE_PLATFORM!")
 
 class NPSSO:
     def __init__(self) -> None:
