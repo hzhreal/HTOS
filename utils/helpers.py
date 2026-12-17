@@ -21,7 +21,7 @@ from psnawp_api.core.psnawp_exceptions import PSNAWPNotFoundError, PSNAWPAuthent
 
 from google_drive.gd_functions import gdapi
 from data.crypto.helpers import extra_import
-from utils.orbis import validate_save, checkid, handle_accid, get_path_len, Save
+from utils.orbis import validate_save, checkid, handle_accid, get_path_len, Save, save_get_name
 from utils.constants import (
     logger, blacklist_logger, bot, psnawp,
     NPSSO_global, UPLOAD_TIMEOUT, DISCORD_SAVEGAME_MAX, OTHER_TIMEOUT, MAX_FILES, BLACKLIST_MESSAGE, GENERAL_TIMEOUT, GENERAL_CHUNKSIZE,
@@ -591,15 +591,24 @@ async def replace_decrypted(
             last_N = cwd_here.pop(len(cwd_here) - 1)
             cwd_here = "/".join(cwd_here)
 
-            emb = embencupl.copy()
-            emb.title = emb.title.format(savename=savepairname)
-            emb.description = emb.description.format(filename=file)
-            await d_ctx.msg.edit(embed=emb)
+            await embed_edit(
+                d_ctx.msg, embencupl,
+                title_kwargs=dict(
+                    savename=savepairname
+                ),
+                description_kwargs=dict(
+                    filename=file
+                )
+            )
 
-            attachment_path = (await upload2(
-                d_ctx, local_download_path,
-                max_files=1, sys_files=False, ps_save_pair_upload=False
-            ))[0][0][0]
+            attachment_path = save_get_name(
+                (
+                    await upload2(
+                        d_ctx, local_download_path,
+                        max_files=1, sys_files=False, ps_save_pair_upload=False
+                    )
+                )[0][0]
+            )
             new_path = os.path.join(local_download_path, last_N)
             await aiofiles.os.replace(attachment_path, new_path) # use replace to prevent collision
 
@@ -622,10 +631,15 @@ async def replace_decrypted(
 
         SPLITVALUE = "SLASH"
 
-        emb = embencinst.copy()
-        emb.title = emb.title.format(savename=savepairname)
-        emb.description = emb.description.format(splitvalue=SPLITVALUE)
-        await d_ctx.msg.edit(embed=emb)
+        await embed_edit(
+            d_ctx.msg, embencinst,
+            title_kwargs=dict(
+                savename=savepairname
+            ),
+            description_kwargs=dict(
+                splitvalue=SPLITVALUE
+            )
+        )
         await asyncio.sleep(2)
 
         msg_container: list[discord.Message] = []
@@ -643,7 +657,7 @@ async def replace_decrypted(
 
         opt = UploadOpt(UploadGoogleDriveChoice.SPECIAL, False)
         try:
-            uploaded_file_paths: list[tuple[str]] = (
+            uploaded_file_paths = (
                 await upload2(
                     d_ctx, local_download_path,
                     max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=False, opt=opt
@@ -654,7 +668,8 @@ async def replace_decrypted(
                 await msg.delete(delay=0.5)
 
         if opt.method == UploadMethod.DISCORD:
-            for (path,) in uploaded_file_paths:
+            for save in uploaded_file_paths:
+                path = save_get_name(save)
                 file = os.path.basename(path)
                 file_constructed = file.split(SPLITVALUE)
                 if file_constructed[0] == "":
@@ -664,7 +679,8 @@ async def replace_decrypted(
                 if file_constructed not in files:
                     raise FileError("A file uploaded has no match inside the savefile!")
 
-            for (path,) in uploaded_file_paths:
+            for save in uploaded_file_paths:
+                path = save_get_name(save)
                 file = os.path.basename(path)
                 file_constructed = file.split(SPLITVALUE)
                 if file_constructed[0] == "":
