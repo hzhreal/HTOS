@@ -8,9 +8,9 @@ from utils.workspace import make_workspace
 from utils.helpers import error_handling, embed_construct, embed_edit
 from utils.constants import logger, BASE_ERROR_MSG, SEALED_KEY_ENC_SIZE, COMMAND_COOLDOWN, MISC_TIMEOUT
 from utils.embeds import embLoad, embdec
-from utils.orbis import PfsSKKey
+from utils.orbis import validate_sealedkey
 from utils.instance_lock import INSTANCE_LOCK_global
-from utils.exceptions import WorkspaceError
+from utils.exceptions import OrbisError, WorkspaceError
 
 class Sealed_Key(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
@@ -43,18 +43,17 @@ class Sealed_Key(commands.Cog):
             await INSTANCE_LOCK_global.release(ctx.author.id)
             return
 
-        enc_key = bytearray(await sealed_key.read())
-        sealedkey_t = PfsSKKey(enc_key)
-
-        if not sealedkey_t.validate():
-            e = "Invalid sealed key!"
+        enc = await sealed_key.read()
+        try:
+            await validate_sealedkey(enc)
+        except OrbisError as e:
             await error_handling(ctx, e, workspace_folders, None, None, None)
             await INSTANCE_LOCK_global.release(ctx.author.id)
             return
 
         try:
             async with asyncio.timeout(MISC_TIMEOUT):
-                await C1socket.socket_decryptsdkey(sealedkey_t)
+                dec = await C1socket.socket_decryptsdkey(enc)
 
             await embed_edit(
                 ctx, embdec,
@@ -63,7 +62,7 @@ class Sealed_Key(commands.Cog):
                 ), ignore_exc=True
             )
 
-            await ctx.respond(file=discord.File(BytesIO(sealedkey_t.dec_key), filename=sealed_key.filename))
+            await ctx.respond(file=discord.File(BytesIO(dec), filename=sealed_key.filename))
         except TimeoutError:
             await error_handling(ctx, "Timed out!", workspace_folders, None, None, None)
             logger.info(f"Timed out!")

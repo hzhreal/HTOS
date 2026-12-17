@@ -37,7 +37,7 @@ class Crypt_JoJo:
     @staticmethod
     async def encrypt_file(filepath: str) -> None:
         async with CC(filepath) as cc:
-            if self.size < 0x227DE8:
+            if cc.size < 0x227DE8:
                 raise CryptoError("Invalid save!")
 
             crc = cc.create_ctx_crc32_any(

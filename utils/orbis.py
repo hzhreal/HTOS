@@ -10,36 +10,43 @@ import aiofiles.os
 import os
 import struct
 import shutil
+from collections.abc import Iterator, Iterable
 from enum import Enum
 from dataclasses import dataclass
+from functools import partial
+from itertools import batched
 from Crypto.Cipher import AES
 
 from data.crypto.helpers import extra_reregion_pre, extra_reregion_pre_needs_folder, extra_reregion_post
 from utils.constants import (
-    MOUNT_LOCATION, MANDATORY_SCE_SYS_CONTENTS, SAVEBLOCKS_MIN, SCE_SYS_NAME,
-    MAX_FILENAME_LEN, MAX_PATH_LEN, RANDOMSTRING_LENGTH, PS_UPLOADDIR
+    MOUNT_LOCATION, MANDATORY_SCE_SYS_CONTENTS, SCE_SYS_NAME,
+    MAX_FILENAME_LEN, MAX_PATH_LEN, RANDOMSTRING_LENGTH, PS_UPLOADDIR,
+    SAVESIZE_MB_MIN, SAVESIZE_MB_MAX, CECIE_PS5
 )
-from utils.extras import obtain_savenames, completed_print
-from utils.workspace import enumerate_files
+from utils.extras import completed_print, randify_path
 from utils.exceptions import OrbisError
-from utils.conversions import bytes_to_saveblocks, mb_to_bytes, saveblocks_to_bytes, round_half_up
+from utils.conversions import bytes_to_saveblocks, mb_to_bytes, mb_to_saveblocks, saveblocks_to_bytes, round_half_up
 from utils.orbis_sfo import SFOContext
 
 SAVEDIR_RE = re.compile(r"^[a-zA-Z0-9\-_.\@]+$")
 TITLE_ID_RE = re.compile(r"^CUSA\d{5}$")
+TITLE_ID_PS5_RE = re.compile(r"^PPSA\d{5}$")
 ACCID_RE = re.compile(r"^[0-9a-fA-F]+$")
+
+type Save = tuple[str, str] | tuple[str]
+SAVE_MAX_FILES_SINGLE = 2
 
 @dataclass
 class SaveBatch:
     fInstance: FTPps
     sInstance: SocketPS
     user_id: str
-    entry: list[str]
+    entry: list[Save]
     mount_paths: list[str]
     new_download_encrypted_path: str
 
     async def construct(self) -> None:
-        dname = os.path.dirname(self.entry[0])
+        dname = os.path.dirname(self.entry[0][0])
         self.rand_str = os.path.basename(dname)
         self.fInstance.upload_encrypted_path = dname
         self.fInstance.download_encrypted_path = os.path.join(self.new_download_encrypted_path, self.rand_str)
@@ -51,12 +58,18 @@ class SaveBatch:
         self.mount_paths.append(self.mount_location)
         self.location_to_scesys = self.mount_location + f"/{SCE_SYS_NAME}"
 
-        self.savenames = await obtain_savenames(self.entry)
-        self.savecount = len(self.savenames)
+        self.entry = [
+            tuple(map(os.path.basename, save)) for save in self.entry
+        ]
+        self.savecount = len(self.entry)
+        self.printed = completed_print(self.entry)
+        self.uploaded_files: list[str] = []
 
-        self.entry = enumerate_files(self.entry, self.rand_str)
+    def __iter__(self) -> Iterator[Save]:
+        return iter(self.entry)
 
-        self.printed = completed_print(self.savenames)
+    def __len__(self) -> int:
+        return len(self.entry)
 
 @dataclass
 class SaveFile:
@@ -64,26 +77,30 @@ class SaveFile:
         SFO = 0
         KEYSTONE = 1
 
-    path: str
+    save: Save
     batch: SaveBatch
     reregion_check: bool = False
     validity_check: bool = True
 
     async def construct(self) -> None:
-        self.basename = os.path.basename(self.path)
-        self.dirname = os.path.dirname(self.path)
-        self.realSave = f"{self.basename}_{self.batch.rand_str}"
+        self.savename = save_get_name(self.save)
+        randify = partial(randify_path, self.batch.rand_str)
+        self.save_randstr: Save = tuple(map(randify, self.save))
+        self.batch.uploaded_files.extend(self.save_randstr)
+        self.savename_randstr = save_get_name(self.save_randstr)
         self.title_id = None
         self.sfo_ctx = None
         self.downloaded_sys_elements = set()
 
-        await aiofiles.os.rename(self.path, os.path.join(self.dirname, self.realSave))
-        await aiofiles.os.rename(self.path + ".bin", os.path.join(self.dirname, self.realSave + ".bin"))
+        for src, dst in zip(self.save, self.save_randstr):
+            src = os.path.join(self.batch.fInstance.upload_encrypted_path, src)
+            dst = os.path.join(self.batch.fInstance.upload_encrypted_path, dst)
+            await aiofiles.os.rename(src, dst)
 
     async def dump(self) -> None:
-        await self.batch.fInstance.uploadencrypted_bulk(self.realSave)
+        await self.batch.fInstance.uploadencrypted_bulk(self.save_randstr)
         await self.batch.fInstance.make1(self.batch.mount_location)
-        await self.batch.sInstance.socket_dump(self.batch.mount_location, self.realSave)
+        await self.batch.sInstance.socket_dump(self.batch.mount_location, self.savename_randstr)
         if self.validity_check:
             sys_files = await self.batch.fInstance.list_files(self.batch.location_to_scesys, recursive=False)
             sys_files_validator(sys_files)
@@ -102,8 +119,8 @@ class SaveFile:
             await self.__reregion()
         await sfo_ctx_write(self.sfo_ctx, self.batch.fInstance.sfo_file_path)
         await self.batch.fInstance.upload_sfo(self.batch.location_to_scesys)
-        await self.batch.sInstance.socket_update(self.batch.mount_location, self.realSave)
-        savepath = await self.batch.fInstance.dlencrypted_bulk(self.batch.user_id, self.realSave, self.title_id)
+        await self.batch.sInstance.socket_update(self.batch.mount_location, self.savename_randstr)
+        savepath = await self.batch.fInstance.dlencrypted_bulk(self.batch.user_id, self.save_randstr, self.title_id)
         if self.reregion_check:
             sp = await extra_reregion_post(savepath, self.title_id)
             if sp:
@@ -133,37 +150,83 @@ class SaveFile:
             shutil.rmtree(dec_path)
             await aiofiles.os.mkdir(dec_path)
 
-@dataclass
-class PFSHeader:
-    basic_block_size: int
-    data_block_count: int
-    size: int
+def save_get_name(save: Save) -> str:
+    return save[0]
 
-class PfsSKKey:
-    def __init__(self, data: bytearray) -> None:
-        assert len(data) == self.SIZE
+def save_get_console_name(save: Save):
+    if len(save) == 2:
+        return "PS4"
+    else:
+        return "PS5"
 
-        self.MAGIC   = data[:0x08]
-        self.VERSION = data[0x08:0x10]
-        self.IV      = data[0x10:0x20]
-        self.KEY     = data[0x20:0x40]
-        self.SHA256  = data[0x40:0x60]
+def save_change_dirname(save: Save, dirname: str) -> Save:
+    f = lambda s: os.path.join(dirname, os.path.basename(s))
+    return tuple(map(f, save))
 
-        self.data    = data
-        self.dec_key = bytearray()
+def save_change_dirname_many(saves: Iterable[Save], dirname: str) -> list[Save]:
+    f = lambda s: os.path.join(dirname, os.path.basename(s))
+    return [tuple(map(f, save)) for save in saves]
 
-    SIZE = 0x60
-    MAGIC_VALUE = b"pfsSKKey"
+def save_flatten(saves: Iterable[Save]) -> list[str]:
+    x = []
+    for s in saves:
+        x.extend(s)
+    return x
 
-    def validate(self) -> bool:
-        if self.MAGIC != self.MAGIC_VALUE:
-            return False
-        return True
+async def save_get_from_path(p: str | list[str]) -> list[Save]:
+    PFS_MAGIC = 0x01332A0B
 
-    def as_array(self) -> list[int]:
-        return list(self.data)
+    out = []
+    if isinstance(p, str):
+        if await aiofiles.os.path.isdir(p):
+            ss = map(lambda f: os.path.join(p, f), await aiofiles.os.listdir(p))
+        elif await aiofiles.os.path.isfile(p):
+            ss = [p]
+        else:
+            ss = []
+    else:
+        ss = p
+    for sp in ss:
+        if not await aiofiles.os.path.isfile(sp):
+            continue
+        size = await aiofiles.os.path.getsize(sp)
+        if size < 1024:
+            continue
+        async with aiofiles.open(sp, "rb") as pfs:
+            ver = struct.unpack("<Q", await pfs.read(8))[0]
+            magic = struct.unpack("<Q", await pfs.read(8))[0]
+        if magic != PFS_MAGIC:
+            continue
 
-def keyset_to_max_fw(keyset: int) -> str:
+        needs_bin = ver == 1
+        if needs_bin:
+            sp_sk = sp + ".bin"
+            if not await aiofiles.os.path.isfile(sp_sk):
+                continue
+            save = (sp, sp_sk)
+        else:
+            save = (sp,)
+
+        await validate_save(save)
+        out.append(save)
+    return out
+
+def keyset_str(keyset: str) -> str:
+    keyset = keyset.split(" ")
+    if len(keyset) == 1:
+        return "sealedkey=1 (PS4)"
+
+    names = ("PS4", "PS5")
+    keyset = batched(keyset, 2, strict=True)
+    s = ""
+    for i, (sk, sd) in enumerate(keyset):
+        name = names[i]
+        if s:
+            s += ", "
+        s += f"sealedkey={sk},savedata={sd} ({name})"
+    return s
+
+def keyset_to_max_fw(keyset: str) -> str:
     fws = (
         "1.00",
         "4.50",
@@ -176,14 +239,58 @@ def keyset_to_max_fw(keyset: int) -> str:
         "7.50",
         "8.00",
     )
-    if not (1 <= keyset <= len(fws)):
-        return "?"
+    keyset = keyset.split(" ")
+    if len(keyset) == 1:
+        keyset = int(keyset[0])
+        if not (1 <= keyset <= len(fws)):
+            return "?"
+        if keyset == len(fws):
+            max_fw = "Any"
+        else:
+            max_fw = fws[keyset]
+        return f"{max_fw} (PS4)"
 
-    if keyset == len(fws):
-        max_fw = "Any"
-    else:
-        max_fw = fws[keyset]
-    return max_fw
+    fws = (
+        {
+            "NAME": "PS4",
+            (0, 0): "0.00",
+            (1, 1): "1.00",
+            (2, 1): "4.50",
+            (3, 2): "4.70",
+            (4, 3): "5.00",
+            (5, 4): "5.50",
+            (6, 5): "6.00",
+            (7, 6): "6.50",
+            (8, 7): "7.00",
+            (9, 8): "7.50",
+            (10, 9): "8.00"
+        },
+        {
+            "NAME": "PS5",
+            (0, 0): "0.00",
+            (1, 1): "1.00"
+        }
+    )
+    max_fws = tuple(
+        max((fw for k, fw in d.items() if k != "NAME"), key=float)
+        for d in fws
+    )
+
+    keyset = batched(keyset, 2, strict=True)
+    s = ""
+    for i, (sk, sd) in enumerate(keyset):
+        name = fws[i]["NAME"]
+        max_fw = max_fws[i]
+        sk = int(sk)
+        sd = int(sd)
+
+        fw = fws[i].get((sk, sd), "?")
+        if fw == max_fw:
+            fw = "Any"
+        if s:
+            s += ", "
+        s += f"{fw} {name}"
+    return s
 
 def checkid(accid: str) -> bool:
     if accid.lower().startswith("0x"):
@@ -216,6 +323,28 @@ def sfo_ctx_patch_parameters(ctx: SFOContext, **patches: int | str) -> None:
     for key in filtered_patches:
         ctx.patch_parameter(key, filtered_patches[key])
 
+def sfo_ctx_get_format(ctx: SFOContext) -> str:
+    format = ctx.get_param_value("FORMAT")
+    if format not in ("obs", "ppr"):
+        raise OrbisError("Invalid sfo parameter: FORMAT!")
+    if not {
+        "obs": True,
+        "ppr": CECIE_PS5
+    }[format]:
+        raise OrbisError("Unsupported save format (PS5 saves are not supported)!")
+    return format
+
+def sfo_format_has_bin(format: str) -> bool:
+    return format == "obs"
+
+def sfo_format_get_console(format: str) -> bool:
+    c = {
+        "obs": "PS4",
+        "ppr": "PS5"
+    }.get(format)
+    assert c is not None
+    return c
+
 def obtainCUSA(ctx: SFOContext) -> str:
     """Obtains TITLE_ID from sfo file."""
 
@@ -225,8 +354,8 @@ def obtainCUSA(ctx: SFOContext) -> str:
 
     return title_id
 
-def check_titleid(titleid: str) -> bool:
-    return bool(TITLE_ID_RE.fullmatch(titleid))
+def check_titleid(title_id: str) -> bool:
+    return any(x.fullmatch(title_id) for x in [TITLE_ID_RE, TITLE_ID_PS5_RE])
 
 def resign(ctx: SFOContext, account_id: str) -> None:
     """Traditional resigning."""
@@ -236,6 +365,13 @@ async def reregion_write(ctx: SFOContext, title_id: str, dec_files_folder: str) 
     """Writes the new title id in the sfo file, changes the SAVEDATA_DIRECTORY for the games needed."""
 
     ctx.patch_parameter("TITLE_ID", title_id)
+
+    p = ctx.get_PARAMS()
+    title_id_bytes = title_id.encode("ascii")
+    p.title_id_1 = title_id_bytes.ljust(len(p.title_id_1), b"\x00")
+    p.title_id_2 = title_id_bytes.ljust(len(p.title_id_2), b"\x00")
+    ctx.patch_parameter("PARAMS", bytes(p).hex())
+
     savepairname = ctx.get_param_value("SAVEDATA_DIRECTORY")
     new_name = await extra_reregion_pre(dec_files_folder, title_id, savepairname)
     if new_name:
@@ -249,11 +385,11 @@ def validate_savedirname(savename: str) -> None:
         raise OrbisError("Invalid savename!")
 
 def get_savedirname_filename_len(savename: str) -> int:
-    filename_bin = f"{savename}.bin_{'X' * RANDOMSTRING_LENGTH}"
+    filename_bin = f"{savename}_{'X' * RANDOMSTRING_LENGTH}"
     return len(filename_bin)
 
 def get_savedirname_path_len(savename: str) -> int:
-    filename_bin = f"{savename}.bin_{'X' * RANDOMSTRING_LENGTH}"
+    filename_bin = f"{savename}_{'X' * RANDOMSTRING_LENGTH}"
     path = PS_UPLOADDIR + "/" + filename_bin + "/"
     return len(path)
 
@@ -270,44 +406,66 @@ def validate_savedirname_path(savename: str) -> None:
     if path_len > MAX_PATH_LEN:
         raise OrbisError(f"The length of the path the save creates will exceed {MAX_PATH_LEN}!")
 
-async def parse_pfs_header(pfs_path: str, header: PFSHeader | None = None) -> None | PFSHeader:
-    async with aiofiles.open(pfs_path, "rb") as pfs:
-        await pfs.seek(0x20)
-        basic_block_size = struct.unpack("<I", await pfs.read(0x04))[0]
-
-        await pfs.seek(0x38)
-        data_block_count = struct.unpack("<Q", await pfs.read(0x08))[0]
-
-    if basic_block_size != 0x8_000:
-        raise OrbisError("Unsupported pfs block size!")
-
-    expected_file_size = basic_block_size * data_block_count
-    actual_file_size = await aiofiles.os.path.getsize(pfs_path)
-
-    if expected_file_size != actual_file_size:
-        raise OrbisError(f"Expected savesize {expected_file_size} but got {actual_file_size} for file {os.path.basename(pfs_path)}!")
-
-    if header is None:
-        header = PFSHeader(basic_block_size, data_block_count, actual_file_size)
-        return header
-    header.basic_block_size = basic_block_size
-    header.data_block_count = data_block_count
-    header.size = actual_file_size
-
-async def parse_sealedkey(keypath: str, key: PfsSKKey | None = None) -> None | PfsSKKey:
-    async with aiofiles.open(keypath, "rb") as sealed_key:
-        data = bytearray(await sealed_key.read())
-
-    if key is None:
-        key = PfsSKKey(data)
-        retkey = True
+async def validate_save(save: Save) -> None:
+    has_bin = len(save) == 2
+    if has_bin:
+        img, sk = save
     else:
-        key.data = data
-        retkey = False
+        img, = save
 
-    if not key.validate():
-        raise OrbisError(f"Invalid sealed key: {os.path.basename(keypath)}!")
-    return key if retkey else None
+    ver = await validate_pfs(img)
+    # only ver 1 saves should have a corresponding bin file
+    if ver == 1 and not has_bin:
+        raise OrbisError(f"Save {os.path.basename(img)} is missing its corresponding bin file!")
+    elif ver > 1 and has_bin:
+        raise OrbisError(f"Save {os.path.basename(img)} does not need a corresponding bin file!")
+
+    if has_bin:
+        await validate_sealedkey(sk)
+
+async def validate_pfs(pfs_path: str) -> int:
+    name = os.path.basename(pfs_path)
+    async with aiofiles.open(pfs_path, "rb") as pfs:
+        version = struct.unpack("<Q", await pfs.read(8))[0]
+        magic = struct.unpack("<Q", await pfs.read(8))[0]
+
+        await pfs.seek(0x20)
+        block_size = struct.unpack("<I", await pfs.read(4))[0]
+
+    if magic != 0x01332A0B:
+        raise OrbisError(f"Save {name} is invalid!")
+
+    VER_BS_MAP = {
+        1: 0x8_000,
+        2: 0x10_000
+    }
+    VER_SUPPORTED_MAP = {
+        1: True,
+        2: CECIE_PS5
+    }
+    if (bs := VER_BS_MAP.get(version)) is None:
+        raise OrbisError(f"Save {name} has an invalid version!")
+    else:
+        if block_size != bs:
+            raise OrbisError(f"Save {name} has an unsupported block size!")
+    if not VER_SUPPORTED_MAP[version]:
+        raise OrbisError(f"Save {name} is unsupported (PS5 saves are not supported)!")
+
+    return version
+
+async def validate_sealedkey(key: str | bytes | bytearray) -> None:
+    """Size is validated beforehand."""
+
+    if isinstance(key, str):
+        err = f"Invalid sealed key: {os.path.basename(key)}!"
+        async with aiofiles.open(key, "rb") as sk:
+            key = await sk.read()
+    else:
+        err = "Invalid sealed key!"
+
+    MAGIC = b"pfsSKKey"
+    if key[:len(MAGIC)] != MAGIC:
+        raise OrbisError(err)
 
 def sys_files_validator(sys_files: list[str]) -> None:
     n = len(sys_files)
@@ -369,17 +527,22 @@ async def fix_pfs_auth_code_info(path: str) -> None:
         await pfs.seek(AUTH_CODE_HDR_HASH2_OFF)
         await pfs.write(chunk)
 
-def compute_saveblocks(total_folder_size: int, entry_count: int) -> int:
+def get_min_saveblocks(format: str) -> int:
+    return mb_to_saveblocks(SAVESIZE_MB_MIN, format)
+def get_max_saveblocks(format: str) -> int:
+    return mb_to_saveblocks(SAVESIZE_MB_MAX, format)
+
+def compute_saveblocks(total_folder_size: int, entry_count: int, format: str) -> int:
     n = total_folder_size
     m = entry_count
 
-    n = max(n, saveblocks_to_bytes(SAVEBLOCKS_MIN))
+    n = max(n, saveblocks_to_bytes(get_min_saveblocks(format), format))
 
     n = round_half_up(n * 1.1) + mb_to_bytes(2)
-    block = saveblocks_to_bytes(1)
+    block = saveblocks_to_bytes(1, format)
     r = block - n % block
     if r != block:
         n += r
 
-    return bytes_to_saveblocks(n) + m
+    return bytes_to_saveblocks(n, format) + m
 

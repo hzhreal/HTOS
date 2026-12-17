@@ -17,7 +17,7 @@ from utils.embeds import (
     embrrp, embrrps, embrrdone, embres, embress,
     embRbdone, embLoad, embdec, paramEmb, embchErr,
     embErrconv, embErrdec, embchgtav, embchrdr2,
-    embgddone, embuplSuccess, embe, embuplSuccess1, embencupl,
+    embgddone, embuplSuccess, embe, embencupl,
     embenc_out, embencinst, embgdout, embgames, embgame,
     emb_il, embdecTimeout, embdecFormat, embwlcom, embzip1,
     embc_bulk, embCRdone_bulk
@@ -105,7 +105,6 @@ _MAP_PLACEHOLDER = {
     embgddone: {("description", frozenset({"filename", "i", "filecount"}))},
     embuplSuccess: {("description", frozenset({"filename", "i", "filecount"}))},
     embe: {("description", frozenset({"error"}))},
-    embuplSuccess1: {("description", frozenset({"filename"}))},
     embencupl: {("title", frozenset({"savename"})), ("description", frozenset({"filename"}))},
     embenc_out: {("title", frozenset({"savename"}))},
     embencinst: {("title", frozenset({"savename"})), ("description", frozenset({"splitvalue"}))},

@@ -1,7 +1,5 @@
-import aiofiles.ospath
 import discord
 import asyncio
-import os
 from discord.ext import commands
 from discord import Option
 from aiogoogle import HTTPError
@@ -12,7 +10,7 @@ from google_drive.gd_functions import gdapi
 from google_drive.exceptions import GDapiError
 from utils.constants import (
     IP, PORT_FTP, PS_UPLOADDIR, MAX_FILES, BASE_ERROR_MSG, ZIPOUT_NAME, SHARED_GD_LINK_DESC, PS_ID_DESC, CON_FAIL, CON_FAIL_MSG,
-    ICON0_FORMAT, ICON0_MAXSIZE, ICON0_NAME, COMMAND_COOLDOWN, SYS_FILE_MAX,
+    ICON0_MAXSIZE, ICON0_NAME, COMMAND_COOLDOWN,
     logger
 )
 from utils.embeds import (
@@ -27,6 +25,7 @@ from utils.helpers import (
 from utils.orbis import sfo_ctx_patch_parameters, SaveBatch, SaveFile
 from utils.exceptions import PSNIDError, FileError, OrbisError, WorkspaceError, TaskCancelledError
 from utils.instance_lock import INSTANCE_LOCK_global
+from utils.conversions import bytes_to_mb
 
 class Change(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
@@ -41,7 +40,7 @@ class Change(commands.Cog):
               ctx: discord.ApplicationContext,
               picture: Option(
                 discord.Attachment,
-                description=f"Expecting PNG with resolution {ICON0_FORMAT[0]}x{ICON0_FORMAT[1]}, max size {ICON0_MAXSIZE} bytes."
+                description=f"Expecting PNG. Max size {bytes_to_mb(ICON0_MAXSIZE)} MB."
               ),
               playstation_id: Option(str, description=PS_ID_DESC, default=""),
               shared_gd_link: Option(str, description=SHARED_GD_LINK_DESC, default="")
@@ -67,7 +66,7 @@ class Change(commands.Cog):
             d_ctx = DiscordContext(ctx, msg) # this is for passing into functions that need both
             uploaded_file_paths = await upload2(
                 d_ctx, newUPLOAD_ENCRYPTED,
-                max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=True, ignore_filename_check=False
+                max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=True
             )
             # png handling
             if picture.size > ICON0_MAXSIZE:
@@ -106,14 +105,14 @@ class Change(commands.Cog):
                 return
 
             j = 1
-            for savepath in batch.savenames:
-                savefile.path = savepath
+            for save in batch:
+                savefile.save = save
                 try:
                     await savefile.construct()
 
                     emb = embed_construct(
                         embpng1, description_kwargs=dict(
-                            savename=savefile.basename, j=j, savecount=batch.savecount, i=i, batches=batches
+                            savename=savefile.savename, j=j, savecount=batch.savecount, i=i, batches=batches
                         )
                     )
                     task = [savefile.dump]
@@ -121,7 +120,7 @@ class Change(commands.Cog):
 
                     emb = embed_construct(
                         embpng2, description_kwargs=dict(
-                            savename=savefile.basename, j=j, savecount=batch.savecount, i=i, batches=batches
+                            savename=savefile.savename, j=j, savecount=batch.savecount, i=i, batches=batches
                         )
                     )
                     tasks = [
@@ -133,7 +132,7 @@ class Change(commands.Cog):
                     await embed_edit(
                         msg, embpngs,
                         description_kwargs=dict(
-                            savename=savefile.basename, j=j, savecount=batch.savecount, i=i, batches=batches
+                            savename=savefile.savename, j=j, savecount=batch.savecount, i=i, batches=batches
                         ), ignore_exc=True
                     )
                     j += 1
@@ -144,7 +143,7 @@ class Change(commands.Cog):
                     elif isinstance(e, OSError):
                         e = BASE_ERROR_MSG
                         status = "unexpected"
-                    await error_handling(msg, e, workspace_folders, batch.entry, mount_paths, C1ftp)
+                    await error_handling(msg, e, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                     if status == "expected":
                         logger.info(f"{e} - {ctx.user.name} - ({status})", exc_info=True)
                     else:
@@ -152,7 +151,7 @@ class Change(commands.Cog):
                     await INSTANCE_LOCK_global.release(ctx.author.id)
                     return
                 except Exception as e:
-                    await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.entry, mount_paths, C1ftp)
+                    await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                     logger.exception(f"{e} - {ctx.user.name} - (unexpected)")
                     await INSTANCE_LOCK_global.release(ctx.author.id)
                     return
@@ -171,18 +170,18 @@ class Change(commands.Cog):
             except (GDapiError, discord.HTTPException, TaskCancelledError, FileError, TimeoutError) as e:
                 if isinstance(e, discord.HTTPException):
                     e = BASE_ERROR_MSG
-                await error_handling(msg, e, workspace_folders, batch.entry, mount_paths, C1ftp)
+                await error_handling(msg, e, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                 logger.info(f"{e} - {ctx.user.name} - (expected)", exc_info=True)
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
             except Exception as e:
-                await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.entry, mount_paths, C1ftp)
+                await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                 logger.exception(f"{e} - {ctx.user.name} - (unexpected)")
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
 
             await asyncio.sleep(1)
-            await cleanup(C1ftp, None, batch.entry, mount_paths)
+            await cleanup(C1ftp, None, batch.uploaded_files, mount_paths)
             i += 1
         await cleanup_simple(workspace_folders)
         await INSTANCE_LOCK_global.release(ctx.author.id)
@@ -221,7 +220,7 @@ class Change(commands.Cog):
             d_ctx = DiscordContext(ctx, msg) # this is for passing into functions that need both
             uploaded_file_paths = await upload2(
                 d_ctx, newUPLOAD_ENCRYPTED,
-                max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=True, ignore_filename_check=False
+                max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=True
             )
         except HTTPError as e:
             err = gdapi.get_err_str_HTTPERROR(e)
@@ -256,14 +255,14 @@ class Change(commands.Cog):
                 return
 
             j = 1
-            for savepath in batch.savenames:
-                savefile.path = savepath
+            for save in batch:
+                savefile.save = save
                 try:
                     await savefile.construct()
 
                     emb = embed_construct(
                         embTitleChange1, description_kwargs=dict(
-                            savename=savefile.basename, j=j, savecount=batch.savecount, i=i, batches=batches
+                            savename=savefile.savename, j=j, savecount=batch.savecount, i=i, batches=batches
                         )
                     )
                     tasks = [
@@ -280,7 +279,7 @@ class Change(commands.Cog):
                     await embed_edit(
                         msg, embTitleSuccess,
                         description_kwargs=dict(
-                            savename=savefile.basename, j=j, savecount=batch.savecount, i=i, batches=batches
+                            savename=savefile.savename, j=j, savecount=batch.savecount, i=i, batches=batches
                         ), ignore_exc=True
                     )
                     j += 1
@@ -291,7 +290,7 @@ class Change(commands.Cog):
                     elif isinstance(e, OSError):
                         e = BASE_ERROR_MSG
                         status = "unexpected"
-                    await error_handling(msg, e, workspace_folders, batch.entry, mount_paths, C1ftp)
+                    await error_handling(msg, e, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                     if status == "expected":
                         logger.info(f"{e} - {ctx.user.name} - ({status})")
                     else:
@@ -299,7 +298,7 @@ class Change(commands.Cog):
                     await INSTANCE_LOCK_global.release(ctx.author.id)
                     return
                 except Exception as e:
-                    await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.entry, mount_paths, C1ftp)
+                    await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                     logger.exception(f"{e} - {ctx.user.name} - (unexpected)")
                     await INSTANCE_LOCK_global.release(ctx.author.id)
                     return
@@ -318,18 +317,18 @@ class Change(commands.Cog):
             except (GDapiError, discord.HTTPException, TaskCancelledError, FileError, TimeoutError) as e:
                 if isinstance(e, discord.HTTPException):
                     e = BASE_ERROR_MSG
-                await error_handling(msg, e, workspace_folders, batch.entry, mount_paths, C1ftp)
+                await error_handling(msg, e, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                 logger.info(f"{e} - {ctx.user.name} - (expected)", exc_info=True)
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
             except Exception as e:
-                await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.entry, mount_paths, C1ftp)
+                await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                 logger.exception(f"{e} - {ctx.user.name} - (unexpected)")
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
 
             await asyncio.sleep(1)
-            await cleanup(C1ftp, None, batch.entry, mount_paths)
+            await cleanup(C1ftp, None, batch.uploaded_files, mount_paths)
             i += 1
         await cleanup_simple(workspace_folders)
         await INSTANCE_LOCK_global.release(ctx.author.id)

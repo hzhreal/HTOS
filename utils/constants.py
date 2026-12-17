@@ -7,7 +7,7 @@ import time
 from sys import argv
 from discord.ext import commands
 from psnawp_api import PSNAWP
-from utils.conversions import gb_to_bytes, mb_to_bytes, saveblocks_to_bytes, minutes_to_seconds, bytes_to_mb, hours_to_seconds
+from utils.conversions import gb_to_bytes, mb_to_bytes, minutes_to_seconds, hours_to_seconds
 
 VERSION = "v4.0.0"
 
@@ -38,7 +38,7 @@ def setup_logger(path: str, logger_type: str, level: str) -> logging.Logger:
                 "level": level,
                 "formatter": "detailed",
                 "filename": path,
-                "maxBytes": 25 * 1024 * 1024,
+                "maxBytes": mb_to_bytes(25),
                 "backupCount": 3
             }
         },
@@ -71,6 +71,7 @@ PORT_FTP = int(os.getenv("FTP_PORT"))
 PORT_CECIE = int(os.getenv("CECIE_PORT"))
 MOUNT_LOCATION = os.getenv("MOUNT_PATH")
 PS_UPLOADDIR = os.getenv("UPLOAD_PATH")
+CECIE_PS5 = os.getenv("CECIE_PLATFORM").upper() == "PS5"
 STORED_SAVES_FOLDER = os.getenv("STORED_SAVES_FOLDER_PATH")
 APP_PROFILES_PATH = "profiles.json"
 APP_SETTINGS_PATH = "settings.json"
@@ -352,7 +353,7 @@ BASE_ERROR_MSG = "An unexpected server-side error has occurred! Try again, and i
 
 BLACKLIST_MESSAGE = "YOU HAVE BEEN DENIED!"
 
-ZIPOUT_NAME = ("PS4", ".zip") # name, ext
+ZIPOUT_NAME = ("SAVES", ".zip") # name, ext
 
 # ORBIS CONSTANTS THAT DOES NOT NEED TO BE IN orbis.py
 
@@ -363,20 +364,19 @@ SCE_SYS_CONTENTS = frozenset(
 )
 MANDATORY_SCE_SYS_CONTENTS = frozenset(["param.sfo", "keystone"])
 
-ICON0_MAXSIZE = 0x1C800
-ICON0_FORMAT = (228, 128)
 ICON0_NAME = "icon0.png"
+ICON0_MAXSIZE = mb_to_bytes(2)
 
-KEYSTONE_SIZE = SEALED_KEY_ENC_SIZE = SAVEBLOCKS_MIN = 0x60
+KEYSTONE_SIZE = 0x60
+SEALED_KEY_ENC_SIZE = 0x60
 KEYSTONE_NAME = "keystone"
 
 PARAM_NAME = "param.sfo"
 SCE_SYS_NAME = "sce_sys"
 
-SAVEBLOCKS_MAX = 32768 # SAVESIZE WILL BE SAVEBLOCKS * 2¹⁵
-SAVESIZE_MAX = saveblocks_to_bytes(SAVEBLOCKS_MAX)
-SAVESIZE_MB_MIN = bytes_to_mb(saveblocks_to_bytes(SAVEBLOCKS_MIN))
-SAVESIZE_MB_MAX = bytes_to_mb(SAVESIZE_MAX)
+SAVESIZE_MB_MIN = 3
+SAVESIZE_MB_MAX = 1024
+SAVESIZE_MAX = mb_to_bytes(SAVESIZE_MB_MAX)
 
 MAX_PATH_LEN = 1024
 MAX_FILENAME_LEN = 255
@@ -386,7 +386,7 @@ PSN_USERNAME_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
 
 # ERRNO
 CON_FAIL = frozenset([errno.ECONNREFUSED, errno.ETIMEDOUT, errno.EHOSTUNREACH, errno.ENETUNREACH])
-CON_FAIL_MSG = "PS4 not connected!"
+CON_FAIL_MSG = "Console is not connected!"
 
 # EMBEDS
 EMBED_TITLE_LIMIT = 256

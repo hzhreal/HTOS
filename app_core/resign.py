@@ -3,8 +3,8 @@ from aiofiles.os import makedirs
 
 from app_core.models import Profiles, Settings, TabBase
 from app_core.helpers import prepare_save_input_folder
-from network.socket_functions import C1socket 
-from network.ftp_functions import FTPps 
+from network.socket_functions import C1socket
+from network.ftp_functions import FTPps
 from network.exceptions import SocketError, FTPError
 from utils.constants import IP, PORT_FTP, PS_UPLOADDIR
 from utils.workspace import init_workspace, cleanup, cleanup_simple
@@ -30,7 +30,7 @@ class Resign(TabBase):
         self.logger.info("Starting resign...")
 
         newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED, newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH = init_workspace()
-        workspace_folders = [newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED, 
+        workspace_folders = [newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED,
                             newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH]
         for folder in workspace_folders:
             try:

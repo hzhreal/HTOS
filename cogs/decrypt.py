@@ -62,7 +62,10 @@ class Decrypt(commands.Cog):
             msg = await ctx.fetch_message(msg.id) # use message id instead of interaction token, this is so our command can last more than 15 min
             d_ctx = DiscordContext(ctx, msg) # this is for passing into functions that need both
             shared_gd_folderid = await gdapi.parse_sharedfolder_link(shared_gd_link)
-            uploaded_file_paths = await upload2(d_ctx, newUPLOAD_ENCRYPTED, max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=True, ignore_filename_check=False)
+            uploaded_file_paths = await upload2(
+                d_ctx, newUPLOAD_ENCRYPTED,
+                max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=True
+            )
         except HTTPError as e:
             err = gdapi.get_err_str_HTTPERROR(e)
             await error_handling(msg, err, workspace_folders, None, None, None)
@@ -98,16 +101,16 @@ class Decrypt(commands.Cog):
                 return
 
             j = 1
-            for savepath in batch.savenames:
-                savefile.path = savepath
+            for save in batch:
+                savefile.save = save
                 try:
                     await savefile.construct()
-                    destination_directory = os.path.join(destination_directory_outer, f"dec_{savefile.basename}")
+                    destination_directory = os.path.join(destination_directory_outer, f"dec_{savefile.savename}")
                     await aiofiles.os.mkdir(destination_directory)
 
                     emb = embed_construct(
                         emb11, description_kwargs=dict(
-                            savename=savefile.basename, j=j, savecount=batch.savecount, i=i, batches=batches
+                            savename=savefile.savename, j=j, savecount=batch.savecount, i=i, batches=batches
                         )
                     )
                     task = [savefile.dump]
@@ -115,7 +118,7 @@ class Decrypt(commands.Cog):
 
                     emb = embed_construct(
                         emb_dl, description_kwargs=dict(
-                            savename=savefile.basename, j=j, savecount=batch.savecount, i=i, batches=batches
+                            savename=savefile.savename, j=j, savecount=batch.savecount, i=i, batches=batches
                         )
                     )
                     tasks = [
@@ -127,12 +130,12 @@ class Decrypt(commands.Cog):
                     await aiofiles.os.rename(destination_directory, destination_directory + f"_{savefile.title_id}")
                     destination_directory += f"_{savefile.title_id}"
                     choice = secondlayer_choice if secondlayer_choice != "" else None
-                    await extra_decrypt(d_ctx, savefile.title_id, destination_directory, savefile.basename, choice)
+                    await extra_decrypt(d_ctx, savefile.title_id, destination_directory, savefile.savename, choice)
 
                     await embed_edit(
                         msg, emb13,
                         description_kwargs=dict(
-                            savename=savefile.basename, j=j, savecount=batch.savecount, i=i, batches=batches
+                            savename=savefile.savename, j=j, savecount=batch.savecount, i=i, batches=batches
                         ), ignore_exc=True
                     )
                     j += 1
@@ -143,7 +146,7 @@ class Decrypt(commands.Cog):
                     elif isinstance(e, OSError):
                         e = BASE_ERROR_MSG
                         status = "unexpected"
-                    await error_handling(msg, e, workspace_folders, batch.entry, mount_paths, C1ftp)
+                    await error_handling(msg, e, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                     if status == "expected":
                         logger.info(f"{e} - {ctx.user.name} - ({status})", exc_info=True)
                     else:
@@ -151,7 +154,7 @@ class Decrypt(commands.Cog):
                     await INSTANCE_LOCK_global.release(ctx.author.id)
                     return
                 except Exception as e:
-                    await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.entry, mount_paths, C1ftp)
+                    await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                     logger.exception(f"{e} - {ctx.user.name} - (unexpected)")
                     await INSTANCE_LOCK_global.release(ctx.author.id)
                     return
@@ -163,7 +166,7 @@ class Decrypt(commands.Cog):
                 ), ignore_exc=True
             )
 
-            if batches == 1 and len(batch.savenames) == 1:
+            if batches == 1 and len(batch) == 1:
                 zipname = os.path.basename(destination_directory) + f"_{batch.rand_str}" + ZIPOUT_NAME[1]
             else:
                 zipname = "Decrypted-Saves" + f"_{batch.rand_str}" + ZIPOUT_NAME[1]
@@ -173,18 +176,18 @@ class Decrypt(commands.Cog):
             except (GDapiError, discord.HTTPException, TaskCancelledError, FileError, TimeoutError) as e:
                 if isinstance(e, discord.HTTPException):
                     e = BASE_ERROR_MSG
-                await error_handling(msg, e, workspace_folders, batch.entry, mount_paths, C1ftp)
+                await error_handling(msg, e, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                 logger.info(f"{e} - {ctx.user.name} - (expected)", exc_info=True)
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
             except Exception as e:
-                await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.entry, mount_paths, C1ftp)
+                await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                 logger.exception(f"{e} - {ctx.user.name} - (unexpected)")
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
 
             await asyncio.sleep(1)
-            await cleanup(C1ftp, None, batch.entry, mount_paths)
+            await cleanup(C1ftp, None, batch.uploaded_files, mount_paths)
             i += 1
         await cleanup_simple(workspace_folders)
         await INSTANCE_LOCK_global.release(ctx.author.id)

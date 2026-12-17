@@ -42,12 +42,13 @@ class Convert(TabBase):
             ui.notify("Invalid paths!")
             return
         self.disable_buttons()
+        recursivity = self.settings.recursivity.value
 
         self.logger.clear()
         self.logger.info("Starting conversion...")
 
         newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED, newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH = init_workspace()
-        workspace_folders = [newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED, 
+        workspace_folders = [newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED,
                             newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH]
         for folder in workspace_folders:
             try:
@@ -58,7 +59,7 @@ class Convert(TabBase):
                 return
 
         try:
-            files = await prepare_files_input_folder(self.settings, self.in_folder, newUPLOAD_DECRYPTED)
+            files = await prepare_files_input_folder(self.in_folder, newUPLOAD_DECRYPTED, recursivity)
         except OSError:
             await cleanup_simple(workspace_folders)
             self.logger.exception("Unexpected error. Stopping...")
@@ -149,7 +150,7 @@ class Convert(TabBase):
             self.dialog.open()
             await self.event.wait()
 
-    async def special_case_assign(self, call: partial[Callable[[], Awaitable[str]]]) -> None:
+    async def special_case_assign(self, call: Callable[[], Awaitable[str]]) -> None:
         try:
             res = await call()
             self.special_case_result = res

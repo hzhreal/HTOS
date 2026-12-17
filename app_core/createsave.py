@@ -5,20 +5,21 @@ from aiofiles.os import makedirs
 from aiofiles.ospath import isdir
 
 from app_core.models import Profiles, Settings, TabBase, Logger
-from app_core.helpers import int_validation, calculate_foldersize, get_files_nonrecursive
+from app_core.helpers import int_validation, get_files, get_files_nonrecursive, copy_files_dir
 from data.crypto.helpers import extra_import
 from network.socket_functions import C1socket
 from network.ftp_functions import FTPps
 from network.exceptions import SocketError, FTPError
 from utils.constants import (
-    IP, PORT_FTP, PS_UPLOADDIR, SAVEBLOCKS_MIN, SAVEBLOCKS_MAX, SAVESIZE_MB_MIN, SAVESIZE_MB_MAX,
-    SCE_SYS_NAME, PARAM_NAME, SCE_SYS_CONTENTS, RANDOMSTRING_LENGTH, MOUNT_LOCATION, PS_UPLOADDIR
+    IP, PORT_FTP, PS_UPLOADDIR, SAVESIZE_MB_MIN, SAVESIZE_MB_MAX,
+    SCE_SYS_NAME, PARAM_NAME, RANDOMSTRING_LENGTH, MOUNT_LOCATION, PS_UPLOADDIR
 )
-from utils.workspace import cleanup
+from utils.workspace import cleanup, init_workspace
 from utils.orbis import (
     is_valid_savedirname, validate_savedirname_path, sys_files_validator,
     sfo_ctx_create, sfo_ctx_write, sfo_ctx_patch_parameters,
-    obtainCUSA, fix_pfs_auth_code_info
+    sfo_format_has_bin, sfo_ctx_get_format, sfo_format_get_console,
+    obtainCUSA, fix_pfs_auth_code_info, get_max_saveblocks
 )
 from utils.exceptions import OrbisError
 from utils.conversions import mb_to_saveblocks, saveblocks_to_bytes, bytes_to_mb
@@ -41,7 +42,7 @@ class Createsave(TabBase):
         ).classes("w-64").props("clearable")
         self.saveblocks = ui.input(
             "Savesize (saveblocks) (priority)",
-            validation={"Invalid savesize!": lambda s: int_validation(s, SAVEBLOCKS_MIN, SAVEBLOCKS_MAX)}
+            validation={"Invalid savesize!": lambda s: int_validation(s, 1, None)}
         ).classes("w-64").props("clearable")
         self.savesize_mb = ui.input(
             "Savesize (MB)",
@@ -53,30 +54,24 @@ class Createsave(TabBase):
 
     async def on_start(self) -> None:
         # saveblocks takes priority
-        if int_validation(self.saveblocks.value, SAVEBLOCKS_MIN, SAVEBLOCKS_MAX):
+        if int_validation(self.saveblocks.value, 1, None):
             if type(self.saveblocks.value) == str and self.saveblocks.value.lower().startswith("0x"):
                 saveblocks = int(self.saveblocks.value[2:], 16)
             else:
                 saveblocks = int(self.saveblocks.value)
-            savesize = saveblocks_to_bytes(saveblocks)
-            self.savesize_mb.set_value(bytes_to_mb(savesize))
+            savesize_mb = None
         elif int_validation(self.savesize_mb.value, SAVESIZE_MB_MIN, SAVESIZE_MB_MAX):
             if type(self.savesize_mb.value) == str and self.savesize_mb.value.lower().startswith("0x"):
-                saveblocks = mb_to_saveblocks(int(self.savesize_mb.value[2:], 16))
+                savesize_mb = int(self.savesize_mb.value[2:], 16)
             else:
-                saveblocks = mb_to_saveblocks(int(self.savesize_mb.value))
-            savesize = saveblocks_to_bytes(saveblocks)
-            self.saveblocks.set_value(saveblocks)
+                savesize_mb = int(self.savesize_mb)
+            saveblocks = None
         else:
             ui.notify("Savesize is not set!")
             return
         if not is_valid_savedirname(self.savename.value):
             ui.notify("Arguments are not set!")
             return
-        else:
-            savename = self.savename.value
-        ignore_secondlayer_checks = self.ignore_secondlayer_checks_checkbox.value
-
         if not await self.validation():
             ui.notify("Invalid paths!")
             return
@@ -85,27 +80,39 @@ class Createsave(TabBase):
             return
         self.disable_buttons()
 
+        savename = self.savename.value
+        ignore_secondlayer_checks = self.ignore_secondlayer_checks_checkbox.value
         p = self.profiles.selected_profile.copy()
+        recursivity = self.settings.recursivity.value
 
         self.logger.clear()
         self.logger.info("Creating save...")
+
+        newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED, newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH = init_workspace()
+        workspace_folders = [newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED,
+                            newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH]
+        for folder in workspace_folders:
+            try:
+                await makedirs(folder, exist_ok=True)
+            except OSError:
+                self.logger.exception("Failed to create workspace. Stopped.")
+                self.enable_buttons()
+                return
 
         C1ftp = FTPps(IP, PORT_FTP, PS_UPLOADDIR, "", "", "",
                     self.out_folder, "", "", "")
         mount_paths = []
         save = []
-        sys_folder = os.path.join(self.in_folder, SCE_SYS_NAME)
         rand_str = generate_random_string(RANDOMSTRING_LENGTH)
 
         try:
-            # size check
-            foldersize, files = await calculate_foldersize(self.settings, self.in_folder)
-            if foldersize > savesize:
-                raise OrbisError(f"The files you are uploading for this save exceeds the savesize {bytes_to_mb(savesize)} MB!")
+            files = await get_files(self.in_folder, recursivity)
+            await copy_files_dir(files, self.in_folder, newUPLOAD_DECRYPTED)
 
             # length checks
             validate_savedirname_path(savename)
 
+            sys_folder = os.path.join(newUPLOAD_DECRYPTED, SCE_SYS_NAME)
             if not await isdir(sys_folder):
                 raise OrbisError("No sce_sys folder found!")
             sys_files = await get_files_nonrecursive(sys_folder)
@@ -113,30 +120,49 @@ class Createsave(TabBase):
             sfo_path = os.path.join(sys_folder, PARAM_NAME)
 
             sfo_ctx = await sfo_ctx_create(sfo_path)
+            format = sfo_ctx_get_format(sfo_ctx)
+            if has_bin := sfo_format_has_bin(format):
+                validate_savedirname_path(savename + ".bin")
+
+            # now that we know the format we know the max saveblocks value
+            # saveblocks arg takes priority
+            if saveblocks:
+                pass
+            # elif savesize_mb:
+            else:
+                saveblocks = mb_to_saveblocks(savesize_mb)
+            max_saveblocks = get_max_saveblocks(format)
+            if saveblocks > max_saveblocks:
+                raise OrbisError(f"Max saveblocks is {saveblocks} ({SAVESIZE_MB_MAX} MB)!")
+            savesize = saveblocks_to_bytes(saveblocks, format)
+            self.saveblocks.set_value(saveblocks)
+            self.savesize_mb.set_value(bytes_to_mb(savesize))
+
             sfo_ctx_patch_parameters(sfo_ctx, ACCOUNT_ID=p.account_id, SAVEDATA_DIRECTORY=savename, SAVEDATA_BLOCKS=saveblocks)
             title_id = obtainCUSA(sfo_ctx)
             await sfo_ctx_write(sfo_ctx, sfo_path)
 
             if not ignore_secondlayer_checks:
                 self.logger.info("Doing second layer checks...")
-                for gamesave in files:
-                    if os.path.basename(gamesave) in SCE_SYS_CONTENTS:
-                        continue
-                    await extra_import(title_id, gamesave, savename)
+                await extra_import(title_id, newUPLOAD_DECRYPTED, savename)
 
             temp_savename = savename + f"_{rand_str}"
             mount_location_new = MOUNT_LOCATION + "/" + rand_str
             location_to_scesys = mount_location_new + f"/{SCE_SYS_NAME}"
 
             self.logger.info(f"Creating {savename} ({title_id}) ({saveblocks} blocks) ({p}).")
+            save.append(temp_savename)
+            if has_bin:
+                save.append(temp_savename + ".bin")
             await C1socket.socket_createsave(PS_UPLOADDIR, temp_savename, saveblocks)
-            save.extend([temp_savename, f"{savename}_{rand_str}.bin"])
+
             mount_paths.append(mount_location_new)
             await C1ftp.make1(mount_location_new)
             await C1ftp.make1(location_to_scesys)
             await C1socket.socket_dump(mount_location_new, temp_savename)
-            if self.settings.recursivity.value:
-                await C1ftp.upload_folder(mount_location_new, self.in_folder)
+
+            if recursivity:
+                await C1ftp.upload_folder(mount_location_new, newUPLOAD_DECRYPTED)
             else:
                 for sys_file in sys_files:
                     remote_path = os.path.join(location_to_scesys, os.path.basename(sys_file))
@@ -148,26 +174,27 @@ class Createsave(TabBase):
 
             # make paths for save
             out_folder = os.path.join(self.out_folder, rand_str)
-            save_dirs = os.path.join(out_folder, "PS4", "SAVEDATA", p.account_id, title_id)
+            save_dirs = os.path.join(out_folder, sfo_format_get_console(format), "SAVEDATA", p.account_id, title_id)
             await makedirs(save_dirs)
 
             # download save at real filename path
             savepath = os.path.join(save_dirs, savename)
             await C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename, savepath),
-            await C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename + ".bin", savepath + ".bin")
+            if has_bin:
+                await C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename + ".bin", savepath + ".bin")
             await fix_pfs_auth_code_info(savepath)
         except (SocketError, FTPError, OrbisError, OSError) as e:
-            await cleanup(C1ftp, None, save, mount_paths)
+            await cleanup(C1ftp, workspace_folders, save, mount_paths)
             self.logger.error(f"`{str(e)}` Stopping...")
             self.enable_buttons()
             return
         except Exception:
-            await cleanup(C1ftp, None, save, mount_paths)
+            await cleanup(C1ftp, workspace_folders, save, mount_paths)
             self.logger.exception("Unexpected error. Stopping...")
             self.enable_buttons()
             return
 
-        await cleanup(C1ftp, None, save, mount_paths)
+        await cleanup(C1ftp, workspace_folders, save, mount_paths)
         self.logger.info(f"Created {savename} ({title_id}) ({saveblocks} blocks) ({p}).")
         self.logger.info(f"Save can be found at ```{out_folder}```.")
         self.logger.info("Done!")

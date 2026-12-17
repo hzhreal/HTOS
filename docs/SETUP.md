@@ -4,25 +4,32 @@ If you only want to set up the app, then you only need to do the minimal part.
 If you want to set up the bot, then you need to do both.  
 
 ## Prerequisites
-* A jailbroken PS4 running at least GoldHEN v2.4b14.
+* A jailbroken PS4 running at least GoldHEN v2.4b14 (for the updated FTP server) to accept PS4 saves.
+* Or a jailbroken PS5 running [elfldr](https://github.com/ps5-payload-dev/elfldr) alongside a supported FTP server to accept both PS4 and PS5 saves.
 
 ## Minimal setup
-Start off by downloading and installing the [cecie](https://github.com/hzhreal/cecie.nim/releases/latest) package file on to your PS4.  
+For PS4, you can install the [cecie-pkg](https://github.com/hzhreal/cecie.nim/releases/latest),
+or run the [cecie-payload](https://github.com/hzhreal/cecie-payload) (with [elfldr](https://github.com/ps4-payload-dev/elfldr)).
+For PS5, you can run the [cecie-payload](https://github.com/hzhreal/cecie-payload).
 
-Then download the [config.ini](https://github.com/hzhreal/cecie.nim/blob/main/examples/config.ini) file and start editing it. You should not use any whitespaces in this file.  
+But first, download the [config.ini](https://github.com/hzhreal/cecie.nim/blob/main/examples/config.ini) file and start editing it.
+You should not use any whitespaces in this file:  
 `saveDirectory`: This is the folder where encrypted saves will be uploaded and deleted afterwards. You can for example set this to `/data/htos/upload`.  
 `port`: Let this be any available port on your console, if you are unsure, just leave it as default.  
-After editing, upload the `config.ini` file to the `/data/cecie` folder on your console. If the directory does not already exist, you will need to create it yourself.  
+After editing, upload the `config.ini` file to the `/data/cecie` folder on your console.
+If the directory does not already exist, you will need to create it yourself.  
 
-In the root directory of the repository, find the `.env` file and start editing it. You can use whitespaces in this file.  
+In the root directory of the repository, find the `.env` file and start editing it.
+You can use whitespaces in this file:  
 `IP`: The IP address of the console.  
 `FTP_PORT`: The FTP port you use to connect to the console using FTP, usually `2121`.  
 `CECIE_PORT`: Set this to the same number as `port` from the `config.ini` file.  
 `UPLOAD_PATH`: Set this to the same path as `saveDirectory` from the `config.ini` file.  
 `MOUNT_PATH`: This is the folder where decrypted files will be temporarily stored. This should not be the same as `UPLOAD_PATH`.
 You can for example set this to `/data/htos/mount`.  
+`CECIE_PLATFORM`: Set this to `PS4` or `PS5`.
 
-The usual way to start the app should be by first running the `cecie` homebrew application on your console.
+The usual way to start the app should be by first running the `cecie` homebrew application or payload on your console.
 Then in the root directory of the repository you should, run with [uv](https://docs.astral.sh/uv/getting-started/installation/)
 ```
 uv run app.py
@@ -54,7 +61,8 @@ Some things to keep in mind are
 
 Every file uploaded by the bot will have a lifetime of maximum 24 hours before deletion. The age of every file will be checked every hour.  
 If the drive runs out of space, then every single file owned by the bot will be deleted. Commands that may use the drive will become unavailable until after the cleanup.  
-Files are mainly uploaded to a folder called `HTOS_Bot` in the drive, this folder is created when the bot boots. Files can also be uploaded to arbitrary writable folders chosen by any user.  
+Files are mainly uploaded to a folder called `HTOS_Bot` in the drive, this folder is created when the bot boots.
+Files can also be uploaded to arbitrary writable folders chosen by any user.  
 Any file uploaded by the bot is tagged and only those will be tracked.  
 
 > [!NOTE]
@@ -70,8 +78,9 @@ Any file uploaded by the bot is tagged and only those will be tracked.
 Now, go back to editing the `.env` file.  
 `STORED_SAVES_FOLDER_PATH`: This is the folder where pre-existing saves are stored for use in the `quick resign` command.  
 The format inside this folder is 
-```{NAME OF GAME}/{CUSAXXXXX}/{ANY NAME FOR SAVE}/{THE .BIN(s) AND FILE(s)}```.
-So for example, you can create the path `"Grand Theft Auto V/CUSA00411/Max money"` and store one or multiple encrypted save pairs inside.  
+```{NAME OF GAME}/{TITLE ID, for example, CUSAXXXXX or PPSAXXXXX}/{ANY NAME FOR SAVE}/{ENCRYPTED SAVES (can be either PS4 or PS5 saves)}```.
+So for example, you can create the path `"Grand Theft Auto V/CUSA00411/Max money"` and store one or multiple encrypted saves inside.
+The naming does technically not have to be strictly followed if not wanted.  
 `GOOGLE_DRIVE_JSON_PATH`: Set this to the path to the Google OAuth Client credentials JSON file, or the Google Service Account JSON credentials file.  
 `NPSSO`: The 64 character token that will be used for obtaining account ID from a username.  
 `TOKEN`: The Discord bot token.  

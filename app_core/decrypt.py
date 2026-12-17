@@ -39,12 +39,13 @@ class Decrypt(TabBase):
 
         include_sce_sys = self.include_sce_sys_checkbox.value
         ignore_secondlayer_checks = self.ignore_secondlayer_checks_checkbox.value
+        recursivity = self.settings.recursivity.value
 
         self.logger.clear()
         self.logger.info("Starting decrypt...")
 
         newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED, newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH = init_workspace()
-        workspace_folders = [newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED, 
+        workspace_folders = [newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED,
                             newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH]
         for folder in workspace_folders:
             try:
@@ -59,7 +60,7 @@ class Decrypt(TabBase):
         mount_paths = []
 
         try:
-            saves = await prepare_save_input_folder(self.settings, self.logger, self.in_folder, newUPLOAD_ENCRYPTED)
+            saves = await prepare_save_input_folder(self.in_folder, newUPLOAD_ENCRYPTED, recursivity)
         except OrbisError as e:
             await cleanup_simple(workspace_folders)
             self.logger.error(f"`{str(e)}` Stopping...")
@@ -80,7 +81,7 @@ class Decrypt(TabBase):
             batch.entry = entry
             try:
                 await batch.construct()
-                destination_directory_outer = os.path.join(self.out_folder, batch.rand_str) 
+                destination_directory_outer = os.path.join(self.out_folder, batch.rand_str)
                 await mkdir(destination_directory_outer)
             except OSError:
                await cleanup(C1ftp, workspace_folders, None, mount_paths)
@@ -89,15 +90,15 @@ class Decrypt(TabBase):
                return
 
             j = 1
-            for savepath in batch.savenames:
-                savefile.path = savepath
+            for save in batch:
+                savefile.save = save
                 try:
                     await savefile.construct()
-                    destination_directory = os.path.join(destination_directory_outer, f"dec_{savefile.basename}")
+                    destination_directory = os.path.join(destination_directory_outer, f"dec_{savefile.savename}")
                     await mkdir(destination_directory)
 
                     info = f"(save {j}/{batch.savecount}, batch {i}/{batches})"
-                    self.logger.info(f"Decrypting **{savefile.basename}**, {info}...")
+                    self.logger.info(f"Decrypting **{savefile.savename}**, {info}...")
 
                     await savefile.dump()
                     await C1ftp.download_folder(batch.mount_location, destination_directory, not include_sce_sys)
@@ -107,21 +108,21 @@ class Decrypt(TabBase):
                     destination_directory += f"_{savefile.title_id}"
 
                     if not ignore_secondlayer_checks:
-                        await extra_decrypt(None, savefile.title_id, destination_directory, savefile.basename, True)
+                        await extra_decrypt(None, savefile.title_id, destination_directory, savefile.savename, True)
 
-                    self.logger.info(f"Decrypted **{savefile.basename}** {info}.")
+                    self.logger.info(f"Decrypted **{savefile.savename}** {info}.")
                 except (SocketError, FTPError, OrbisError, CryptoError, OSError) as e:
-                    await cleanup(C1ftp, workspace_folders, batch.entry, mount_paths)
+                    await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
                     self.logger.error(f"`{str(e)}` Stopping...")
                     self.enable_buttons()
                     return
                 except Exception:
-                    await cleanup(C1ftp, workspace_folders, batch.entry, mount_paths)
+                    await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
                     self.logger.exception("Unexpected error. Stopping...")
                     self.enable_buttons()
                     return
                 j += 1
-            await cleanup(C1ftp, workspace_folders, batch.entry, mount_paths)
+            await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
             self.logger.info(f"**{batch.printed}** has been decrypted (batch {i}/{batches}).")
             self.logger.info(f"Batch can be found at ```{destination_directory_outer}```.")
             i += 1

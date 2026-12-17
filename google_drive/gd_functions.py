@@ -23,13 +23,11 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
 from google_drive.exceptions import GDapiError
-from utils.orbis import (
-    parse_pfs_header, parse_sealedkey,
-    get_savedirname_filename_len, get_savedirname_path_len, get_path_len
-)
+from utils.orbis import validate_save, Save
+from utils.fileinfo import FileInfo, fileinfo_process
 from utils.extras import generate_random_string
 from utils.constants import (
-    SYS_FILE_MAX, MAX_PATH_LEN, MAX_FILENAME_LEN, SEALED_KEY_ENC_SIZE, SAVESIZE_MAX, GENERAL_CHUNKSIZE,
+    SAVESIZE_MAX, GENERAL_CHUNKSIZE,
     RANDOMSTRING_LENGTH, SCE_SYS_CONTENTS, MAX_FILES, SCE_SYS_NAME,
     logger
 )
@@ -89,9 +87,10 @@ class GDapi:
     def is_available(self) -> bool:
         return self.creds is not None and self.account_type is not None
 
-    def is_available_check(self) -> None:
+    def is_available_check(self) -> dict[str, Any]:
         if not self.is_available():
             raise GDapiError("Google Drive is unavailable on the bot's end!")
+        return self.creds
 
     def authorize(self) -> bool:
         CREDENTIALS_PATH = os.getenv("GOOGLE_DRIVE_JSON_PATH")
@@ -159,9 +158,9 @@ class GDapi:
 
     async def get_bot_folder_id(self) -> str:
         """Get or create the bot's dedicated folder."""
-        self.is_available_check()
+        creds = self.is_available_check()
 
-        async with Aiogoogle(**self.creds) as aiogoogle:
+        async with Aiogoogle(**creds) as aiogoogle:
             drive_v3 = await aiogoogle.discover("drive", "v3")
 
             # Search for existing bot folder
@@ -262,125 +261,16 @@ class GDapi:
 
         return err_code, err_reason
 
-    @staticmethod
-    def file_check(
-        file_data: list[dict[str, str | int]],
-        sys_files: frozenset[str] | None,
-        ps_save_pair_upload: bool,
-        ignore_filename_check: bool,
-    ) -> list[dict[str, str]]:
-
-        valid_files_data = []
-
-        if ps_save_pair_upload:
-            # assume the normal orbis filesystem is case sensitive
-            # this should be a case sensitive check
-            # that works on both case sensitive and case insensitive filesystems
-            # that is because of batch logic (new batch is made if dupe exists on filesystem)
-            paths = set()
-            for file_info in file_data:
-                path = file_info["filepath"]
-                if path in paths:
-                    raise FileError("Duplicate file detected (case-sensitive check)!")
-                paths.add(path)
-            valid_files_data = GDapi.save_pair_check(file_data)
-            return valid_files_data
-
-        # assume files inside save containers are case insensitive by default (which is the scope of this branch)
-        # this should be a case insensitive check
-        # that works on both case sensitive and case insensitive filesystems
-        paths = set()
-        for file_info in file_data:
-            path = file_info["filepath"]
-            if path.lower() in paths:
-                raise FileError("Duplicate file detected (case-insensitive check)!")
-            paths.add(path.lower())
-
-        for file_info in file_data:
-            filepath = file_info["filepath"]
-            file_id = file_info["fileid"]
-            file_size = file_info["filesize"]
-
-            if len(filepath) > MAX_FILENAME_LEN and not ignore_filename_check:
-                raise FileError(f"The length of a file name exceeds {MAX_FILENAME_LEN}!")
-
-            elif file_size > GDapi.SAVEGAME_MAX:
-                raise FileError(f"The size of a file exceeds {bytes_to_mb(GDapi.SAVEGAME_MAX)} MB!")
-
-            elif (sys_files is not None) and (file_size > SYS_FILE_MAX or filepath not in sys_files): # sce_sys files are not that big
-                raise FileError("Invalid sce_sys file uploaded!")
-
-            else:
-                file_data = {"filepath": filepath, "fileid": file_id, "filesize": file_size}
-                valid_files_data.append(file_data)
-        return valid_files_data
-
-    @staticmethod
-    def save_pair_check(file_data: list[dict[str, str | int]]) -> list[dict[str, str | int]]:
-        valid_saves_check1 = []
-        for file_info in file_data:
-            file_path = file_info["filepath"]
-            file_size = file_info["filesize"]
-            file_id = file_info["fileid"]
-
-            file_name = os.path.basename(file_path)
-            file_name_len = get_savedirname_filename_len(file_name)
-            path_len = get_savedirname_path_len(file_name)
-
-            if file_name_len > MAX_FILENAME_LEN:
-                raise FileError(f"The length of a file name exceeds {MAX_FILENAME_LEN}!")
-
-            elif path_len > MAX_PATH_LEN:
-                raise FileError(f"The length of a path is exceeding {MAX_PATH_LEN}!")
-
-            elif file_path.endswith(".bin"):
-                if file_size != SEALED_KEY_ENC_SIZE:
-                    raise FileError(f"Invalid .bin file uploaded!")
-
-                else:
-                    file_data = {"filepath": file_path, "fileid": file_id, "filesize": file_size}
-                    valid_saves_check1.append(file_data)
-            else:
-                if file_size > GDapi.SAVEGAME_MAX:
-                    raise FileError(f"The size of a file exceeds {bytes_to_mb(GDapi.SAVEGAME_MAX)} MB!")
-                else:
-                    file_data = {"filepath": file_path, "fileid": file_id, "filesize": file_size}
-                    valid_saves_check1.append(file_data)
-
-        valid_saves_final = []
-        for file_info in valid_saves_check1:
-            file_path = file_info["filepath"]
-            file_id = file_info["fileid"]
-            file_size = file_info["filesize"]
-
-            if file_path.endswith(".bin"): # look for corresponding file
-                for file_info_nested in valid_saves_check1:
-                    file_path_nested = file_info_nested["filepath"]
-                    file_id_nested = file_info_nested["fileid"]
-                    file_size_nested = file_info_nested["filesize"]
-                    if file_path_nested == file_path:
-                        continue
-
-                    elif file_path_nested == os.path.splitext(file_path)[0]:
-                        file_data = {"filepath": file_path, "fileid": file_id, "filesize": file_size}
-                        valid_saves_final.append(file_data)
-                        file_data_nested = {"filepath": file_path_nested, "fileid": file_id_nested, "filesize": file_size_nested}
-                        valid_saves_final.append(file_data_nested)
-                        break
-        return valid_saves_final
-
     async def list_dir(
               self,
               folder_id: str,
-              sys_files: frozenset[str] | None,
-              ps_save_pair_upload: bool,
-              ignore_filename_check: bool,
-              mounted_len_checks: bool = False,
+              max_files: int,
+              sys_files: bool = False,
               cur_nesting: int = 0,
               rel_path: str | None = None,
-              files: list[dict[str, str]] | None = None
+              files: list[dict[str, str | int]] | None = None
             ) -> tuple[list[dict[str, str | int]], int]:
-        self.is_available_check()
+        creds = self.is_available_check()
 
         if files is None:
             files = []
@@ -393,7 +283,7 @@ class GDapi:
         entries = []
         next_page_token = ""
 
-        async with Aiogoogle(**self.creds) as aiogoogle:
+        async with Aiogoogle(**creds) as aiogoogle:
             drive_v3 = await aiogoogle.discover("drive", "v3")
 
             for pagesize in self.pagesizes:
@@ -414,8 +304,6 @@ class GDapi:
         if next_page_token:
             raise FileError("Maximum entries has been exceeded!")
 
-        file_data_storage = []
-
         for file_info in entries:
             mimetype = file_info["mimeType"]
             name = file_info["name"]
@@ -424,65 +312,50 @@ class GDapi:
 
             if mimetype == "application/vnd.google-apps.folder":
                 folder_name = name
-                folder_id = id_
+                sub_folder_id = id_
                 if folder_name in (".", "..") or folder_name == SCE_SYS_NAME:
                     continue
+                if any(c in folder_name for c in ("/", "\\")):
+                    raise FileError("Folder name has invalid characters!")
 
                 if rel_path is not None:
-                    rel_path = os.path.join(rel_path, folder_name)
+                    sub_rel_path = os.path.join(rel_path, folder_name)
                 else:
-                    rel_path = folder_name
-                rel_path = os.path.normpath(rel_path)
-                if mounted_len_checks:
-                    path_len = get_path_len(rel_path)
-                    if path_len > MAX_PATH_LEN:
-                        raise FileError(f"The length of a path is exceeding {MAX_PATH_LEN}!")
+                    sub_rel_path = folder_name
+                sub_rel_path = os.path.normpath(sub_rel_path)
 
                 _, sub_size = await self.list_dir(
-                    folder_id, sys_files, ps_save_pair_upload, ignore_filename_check,
-                    mounted_len_checks, cur_nesting + 1, rel_path, files
+                    sub_folder_id, max_files, sys_files,
+                    cur_nesting + 1, sub_rel_path, files
                 )
                 total_filesize += sub_size
-                # go up one level
-                rel_path = os.path.dirname(rel_path)
             else:
                 file_name = name
                 file_id = id_
-                if file_size == 0 or file_name in (".", "..") or (file_name in SCE_SYS_CONTENTS and sys_files is None):
+                if file_size == 0 or file_name in (".", "..") or (file_name in SCE_SYS_CONTENTS and not sys_files):
                     continue
+                if any(c in file_name for c in ("/", "\\")):
+                    raise FileError("File name has invalid characters!")
 
                 if rel_path is not None:
                     file_path = os.path.join(rel_path, file_name)
                 else:
                     file_path = file_name
                 file_path = os.path.normpath(file_path)
-                if mounted_len_checks:
-                    path_len = get_path_len(file_path)
-                    if len(file_name) > MAX_FILENAME_LEN:
-                        raise FileError(f"The length of a file name is exceeding {MAX_FILENAME_LEN}!")
-                    elif path_len > MAX_PATH_LEN:
-                        raise FileError(f"The length of a path is exceeding {MAX_PATH_LEN}!")
 
-                file_data = {"filepath": file_path, "fileid": file_id, "filesize": file_size}
-                file_data_storage.append(file_data)
-
-        valid_file_data = GDapi.file_check(file_data_storage, sys_files, ps_save_pair_upload, ignore_filename_check)
-        for data in valid_file_data:
-            file_path = data["filepath"]
-            file_id = data["fileid"]
-            file_size = data["filesize"]
-
-            file_data = {"filepath": file_path, "fileid": file_id, "filesize": file_size}
-            files.append(file_data)
-            total_filesize += file_size
+                if len(files) >= max_files:
+                    raise FileError(f"Max files of {max_files} has been exceeded!")
+                file_data = {"filepath": file_path, "fileid": file_id, "filesize": file_size, "folderid": folder_id}
+                files.append(file_data)
+                total_filesize += file_size
 
         return files, total_filesize
 
     async def list_drive(self) -> list[dict[str, str]]:
         """List all files within the bot's dedicated folder only."""
-        self.is_available_check()
+        creds = self.is_available_check()
 
-        async with Aiogoogle(**self.creds) as aiogoogle:
+        async with Aiogoogle(**creds) as aiogoogle:
             drive_v3 = await aiogoogle.discover("drive", "v3")
 
             files = []
@@ -521,9 +394,9 @@ class GDapi:
                 pass
 
     async def check_drive_storage(self) -> bool:
-        self.is_available_check()
+        creds = self.is_available_check()
 
-        async with Aiogoogle(**self.creds) as aiogoogle:
+        async with Aiogoogle(**creds) as aiogoogle:
             try:
                 drive_v3 = await aiogoogle.discover("drive", "v3")
 
@@ -542,9 +415,9 @@ class GDapi:
         return False
 
     async def delete_file(self, fileid: str) -> None:
-        self.is_available_check()
+        creds = self.is_available_check()
 
-        async with Aiogoogle(**self.creds) as aiogoogle:
+        async with Aiogoogle(**creds) as aiogoogle:
             drive_v3 = await aiogoogle.discover("drive", "v3")
 
             req = drive_v3.files.get(fileId=fileid, fields="capabilities")
@@ -557,9 +430,9 @@ class GDapi:
                 await self.send_req(aiogoogle, req)
 
     async def check_writeperm(self, folderid: str) -> bool:
-        self.is_available_check()
+        creds = self.is_available_check()
 
-        async with Aiogoogle(**self.creds) as aiogoogle:
+        async with Aiogoogle(**creds) as aiogoogle:
             drive_v3 = await aiogoogle.discover("drive", "v3")
 
             req = drive_v3.permissions.list(fileId=folderid, fields="permissions")
@@ -590,7 +463,7 @@ class GDapi:
               file_name: str,
               shared_folderid: str = ""
             ) -> str:
-        self.is_available_check()
+        creds = self.is_available_check()
 
         metadata = {"name": file_name}
         if shared_folderid:
@@ -606,7 +479,7 @@ class GDapi:
         filesize = await aiofiles.os.path.getsize(file_path)
 
         # Initial request for resumable upload
-        async with Aiogoogle(**self.creds) as aiogoogle:
+        async with Aiogoogle(**creds) as aiogoogle:
             try:
                 drive_v3 = await aiogoogle.discover("drive", "v3")
                 req_init = models.Request(
@@ -694,7 +567,7 @@ class GDapi:
         await file.close()
 
         # Set permissions
-        async with Aiogoogle(**self.creds) as aiogoogle:
+        async with Aiogoogle(**creds) as aiogoogle:
             try:
                 drive_v3 = await aiogoogle.discover("drive", "v3")
 
@@ -715,27 +588,41 @@ class GDapi:
               folder_id: str,
               download_dir: str,
               max_files: int,
-              sys_files: frozenset[str] | None,
+              sys_files: bool,
               ps_save_pair_upload: bool,
-              ignore_filename_check: bool,
               allow_duplicates: bool = False
-            ) -> list[list[str]]:
+            ) -> list[ list[Save] ]:
         """Setting `ps_save_pair_upload` to `True` will also set `allow_duplicates` to `True`."""
-        self.is_available_check()
+        creds = self.is_available_check()
         from utils.helpers import embed_edit
 
         if ps_save_pair_upload:
             allow_duplicates = True
 
-        files, total_filesize = await self.list_dir(folder_id, sys_files, ps_save_pair_upload, ignore_filename_check)
-        filecount = len(files)
+        files, total_filesize = await self.list_dir(folder_id, max_files, sys_files)
         uploaded_file_paths = []
-        if filecount == 0:
+        if len(files) == 0:
             raise FileError("Invalid files uploaded, or no files found!")
-        elif filecount > max_files:
-            raise FileError(f"Amount of files cannot exceed {max_files}!")
         elif total_filesize > self.TOTAL_SIZE_LIMIT:
             raise FileError(f"Total size cannot exceed {bytes_to_mb(self.TOTAL_SIZE_LIMIT)} MB!")
+
+        valid_files: list[tuple[ tuple[str, str] ] | tuple[ tuple[str, str], tuple[str, str] ]] \
+        = fileinfo_process(
+            (FileInfo(
+                dirname=os.path.dirname(f["filepath"]),
+                dir_id=f["folderid"],
+                basename=os.path.basename(f["filepath"]),
+                size=f["filesize"],
+                file_id=(os.path.basename(f["filepath"]), f["fileid"])
+            ) for f in files),
+            self.SAVEGAME_MAX, 0,
+            ps_save_pair_upload,
+            sys_files,
+            ignore_total_size_checks=True # we check total_filesize after calling list_dir above
+        )
+        filecount = len(valid_files)
+        if filecount == 0:
+            raise FileError("Invalid files uploaded!")
 
         if allow_duplicates:
             # enforce no files in root, only dirs
@@ -746,51 +633,55 @@ class GDapi:
 
         download_cycle = []
         i = 1
-        async with Aiogoogle(**self.creds) as aiogoogle:
+        async with Aiogoogle(**creds) as aiogoogle:
             drive_v3 = await aiogoogle.discover("drive", "v3")
 
-            for file in files:
-                file_name = os.path.basename(file["filepath"])
-                if not file_name or file_name in (".", ".."):
-                    raise FileError("Invalid file uploaded!")
-                file_id = file["fileid"]
-
-                download_path = os.path.join(cur_download_dir, file_name)
-                if await aiofiles.os.path.exists(download_path):
-                    if allow_duplicates:
-                        cur_download_dir = os.path.join(download_dir, generate_random_string(RANDOMSTRING_LENGTH))
-                        await aiofiles.os.mkdir(cur_download_dir)
+            for files in valid_files:
+                already_exists = False
+                for file_name, file_id in files:
+                    if not file_name or file_name in (".", ".."):
+                        raise FileError("Invalid file uploaded!")
+                    if not already_exists:
                         download_path = os.path.join(cur_download_dir, file_name)
-                        uploaded_file_paths.append(download_cycle)
-                        download_cycle = []
-                    else:
-                        continue
-                try:
-                    async with aiofiles.open(download_path, "wb") as file:
-                        req = drive_v3.files.get(
-                            fileId=file_id, pipe_to=file, alt="media"
-                        )
-                        await self.send_req(aiogoogle, req)
-                except OSError as e:
-                    if e.errno == errno.EINVAL:
-                        raise FileError(f"A filename is unsupported!")
-                    raise
-                logger.info(f"Saved {file_name} to {download_path}")
+                        if await aiofiles.os.path.exists(download_path):
+                            already_exists = True
 
-                # run a quick check
-                if ps_save_pair_upload and not file_name.endswith(".bin"):
-                    await parse_pfs_header(download_path)
-                elif ps_save_pair_upload and file_name.endswith(".bin"):
-                    await parse_sealedkey(download_path)
+                if already_exists:
+                    if not allow_duplicates:
+                        raise FileError("Duplicate found!")
+                    cur_download_dir = os.path.join(download_dir, generate_random_string(RANDOMSTRING_LENGTH))
+                    await aiofiles.os.mkdir(cur_download_dir)
+                    uploaded_file_paths.append(download_cycle)
+                    download_cycle = []
 
+                save = []
+                for file_name, file_id in files:
+                    download_path = os.path.join(cur_download_dir, file_name)
+                    try:
+                        async with aiofiles.open(download_path, "wb") as file:
+                            req = drive_v3.files.get(
+                                fileId=file_id, pipe_to=file, alt="media"
+                            )
+                            await self.send_req(aiogoogle, req)
+                    except OSError as e:
+                        if e.errno == errno.EINVAL:
+                            raise FileError(f"A filename is unsupported!")
+                        raise
+                    save.append(download_path)
+                save = tuple(save)
+
+                if ps_save_pair_upload:
+                    await validate_save(save)
+
+                savename = files[0][0]
                 await embed_edit(
                     ctx, embgddone,
                     description_kwargs=dict(
-                        filename=file_name, i=i, filecount=filecount
+                        filename=savename, i=i, filecount=filecount
                     )
                 )
 
-                download_cycle.append(download_path)
+                download_cycle.append(save)
                 i += 1
         uploaded_file_paths.append(download_cycle)
         return uploaded_file_paths
@@ -801,29 +692,43 @@ class GDapi:
               dst_local_dir: str,
               folder_id: str,
               max_files: int,
-            ) -> list[list[str]]:
+            ) -> list[list[Save]]:
         """For encrypt & createsave command."""
-        self.is_available_check()
+        creds = self.is_available_check()
         from utils.helpers import embed_edit
 
-        files, total_filesize = await self.list_dir(folder_id, None, False, True, mounted_len_checks=True)
-        filecount = len(files)
-        if filecount == 0:
+        files, total_filesize = await self.list_dir(folder_id, max_files)
+        if len(files) == 0:
             raise FileError("Invalid files uploaded, or no files found!")
-        elif filecount > max_files:
-            raise FileError(f"Amount of files cannot exceed {max_files}!")
         elif total_filesize > self.TOTAL_SIZE_LIMIT:
             raise FileError(f"Total size cannot exceed: {self.TOTAL_SIZE_LIMIT}!")
 
+        valid_files: list[tuple[ tuple[str, str] ] ] \
+        = fileinfo_process(
+            (FileInfo(
+                dirname=os.path.dirname(f["filepath"]),
+                dir_id=f["folderid"],
+                basename=os.path.basename(f["filepath"]),
+                size=f["filesize"],
+                file_id=(f["filepath"], f["fileid"])
+            ) for f in files),
+            self.SAVEGAME_MAX, 0,
+            save_pair=False,
+            sys_files=False,
+            ignore_total_size_checks=True # we check total_filesize after calling list_dir above
+        )
+        filecount = len(valid_files)
+        if filecount == 0:
+            raise FileError("Invalid files uploaded!")
+
         ld = os.path.realpath(dst_local_dir)
         uploaded_file_paths = []
-        async with Aiogoogle(**self.creds) as aiogoogle:
+        async with Aiogoogle(**creds) as aiogoogle:
             drive_v3 = await aiogoogle.discover("drive", "v3")
 
             i = 1
-            for file in files:
-                file_path = file["filepath"]
-                file_id = file["fileid"]
+            for file in valid_files:
+                file_path, file_id = file[0]
 
                 download_path = os.path.join(dst_local_dir, file_path)
                 dp = os.path.realpath(download_path)
@@ -850,8 +755,7 @@ class GDapi:
                         raise FileError(f"The filename {os.path.basename(file_path)} is unsupported!")
                     raise
 
-                uploaded_file_paths.append(download_path)
-                logger.info(f"Saved {file_path} to {download_path}")
+                uploaded_file_paths.append((download_path,))
 
                 await embed_edit(
                     ctx, embgddone,

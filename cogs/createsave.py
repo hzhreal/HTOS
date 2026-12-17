@@ -12,10 +12,10 @@ from network.exceptions import SocketError, FTPError
 from google_drive.gd_functions import gdapi
 from google_drive.exceptions import GDapiError
 from data.crypto.helpers import extra_import
+from data.crypto.exceptions import CryptoError
 from utils.constants import (
-    IP, PORT_FTP, PS_UPLOADDIR, MOUNT_LOCATION, PARAM_NAME, COMMAND_COOLDOWN, SAVESIZE_MB_MIN, SAVESIZE_MB_MAX, SCE_SYS_NAME,
-    SAVEBLOCKS_MAX, SAVEBLOCKS_MIN, SCE_SYS_CONTENTS, BASE_ERROR_MSG, PS_ID_DESC, ZIPOUT_NAME, SHARED_GD_LINK_DESC,
-    IGNORE_SECONDLAYER_DESC, MAX_FILES, CON_FAIL_MSG, CON_FAIL,
+    IP, PORT_FTP, PS_UPLOADDIR, MOUNT_LOCATION, PARAM_NAME, COMMAND_COOLDOWN, SAVESIZE_MB_MIN, SAVESIZE_MB_MAX, SCE_SYS_NAME, SCE_SYS_CONTENTS,
+    BASE_ERROR_MSG, PS_ID_DESC, ZIPOUT_NAME, SHARED_GD_LINK_DESC, IGNORE_SECONDLAYER_DESC, MAX_FILES, CON_FAIL_MSG, CON_FAIL,
     logger
 )
 from utils.embeds import (
@@ -29,13 +29,20 @@ from utils.helpers import (
 from utils.orbis import (
     sfo_ctx_patch_parameters, obtainCUSA,
     validate_savedirname, validate_savedirname_path,
-    sfo_ctx_create, sfo_ctx_write, sys_files_validator, fix_pfs_auth_code_info
+    sfo_ctx_create, sfo_ctx_write, sfo_ctx_get_format, sfo_format_has_bin, sfo_format_get_console,
+    sys_files_validator, fix_pfs_auth_code_info, save_flatten, get_max_saveblocks,
 )
 from utils.exceptions import PSNIDError, FileError, OrbisError, WorkspaceError, TaskCancelledError
 from utils.instance_lock import INSTANCE_LOCK_global
 from utils.conversions import mb_to_saveblocks
 
-SAVEBLOCKS_DESC = f"The value you put in will determine savesize (blocks * 32768)."
+SAVEBLOCKS_DESC = (
+    "savesize=blocks * blocksize "
+    "where blocksize=32768 (PS4) or blocksize=65536 (PS5). "
+    f"Max {SAVESIZE_MB_MAX} MB."
+)
+
+f"The value you put in will determine savesize (blocks * 32768 for PS4 and blocks * 65536 for PS5)."
 SAVESIZE_MB_DESC = "The value you put in will determine savesize (in MB)."
 
 class CreateSave(commands.Cog):
@@ -50,7 +57,7 @@ class CreateSave(commands.Cog):
               self,
               ctx: discord.ApplicationContext,
               savename: Option(str, description="The name of the save."),
-              saveblocks: Option(int, description=SAVEBLOCKS_DESC, min_value=SAVEBLOCKS_MIN, max_value=SAVEBLOCKS_MAX, default=0),
+              saveblocks: Option(int, description=SAVEBLOCKS_DESC, min_value=1, default=0),
               savesize_mb: Option(int, description=SAVESIZE_MB_DESC, min_value=SAVESIZE_MB_MIN, max_value=SAVESIZE_MB_MAX, default=0),
               playstation_id: Option(str, description=PS_ID_DESC, default=""),
               shared_gd_link: Option(str, description=SHARED_GD_LINK_DESC, default=""),
@@ -68,12 +75,7 @@ class CreateSave(commands.Cog):
         scesys_local = os.path.join(newUPLOAD_DECRYPTED, SCE_SYS_NAME)
         rand_str = os.path.basename(newUPLOAD_DECRYPTED)
 
-        # saveblocks takes priority
-        if saveblocks:
-            pass
-        elif savesize_mb:
-            saveblocks = mb_to_saveblocks(savesize_mb)
-        else:
+        if not saveblocks and not savesize_mb:
             e = "You need to add the `saveblocks` or `savesize_mb` argument!"
             await error_handling(ctx, e, workspace_folders, None, None, None)
             await INSTANCE_LOCK_global.release(ctx.author.id)
@@ -113,10 +115,14 @@ class CreateSave(commands.Cog):
             # handle sce_sys first
             await aiofiles.os.mkdir(scesys_local)
             await asyncio.sleep(0.5)
-            uploaded_file_paths_sys = (await upload2(
-                d_ctx, scesys_local,
-                max_files=len(SCE_SYS_CONTENTS), sys_files=True, ps_save_pair_upload=False, ignore_filename_check=False)
-            )[0]
+            uploaded_file_paths_sys = save_flatten(
+                (
+                    await upload2(
+                        d_ctx, scesys_local,
+                        max_files=len(SCE_SYS_CONTENTS), sys_files=True, ps_save_pair_upload=False
+                    )
+                )[0]
+            )
             sys_files_validator(uploaded_file_paths_sys)
 
             # next, other files (gamesaves)
@@ -139,10 +145,25 @@ class CreateSave(commands.Cog):
             await INSTANCE_LOCK_global.release(ctx.author.id)
             return
 
-        uploaded_file_paths = []
+        uploaded_file_paths: list[str] = []
         sfo_path = os.path.join(scesys_local, PARAM_NAME)
         try:
             sfo_ctx = await sfo_ctx_create(sfo_path)
+            format = sfo_ctx_get_format(sfo_ctx)
+            if has_bin := sfo_format_has_bin(format):
+                validate_savedirname_path(savename + ".bin")
+
+            # now that we know the format we know the max saveblocks value
+            # saveblocks arg takes priority
+            if saveblocks:
+                pass
+            # elif savesize_mb:
+            else:
+                saveblocks = mb_to_saveblocks(savesize_mb, format)
+            max_saveblocks = get_max_saveblocks(format)
+            if saveblocks > max_saveblocks:
+                raise OrbisError(f"Max saveblocks is {saveblocks} ({SAVESIZE_MB_MAX} MB)!")
+
             sfo_ctx_patch_parameters(sfo_ctx, ACCOUNT_ID=user_id, SAVEDATA_DIRECTORY=savename, SAVEDATA_BLOCKS=saveblocks)
             title_id = obtainCUSA(sfo_ctx)
             await sfo_ctx_write(sfo_ctx, sfo_path)
@@ -161,9 +182,11 @@ class CreateSave(commands.Cog):
             mount_location_new = MOUNT_LOCATION + "/" + rand_str
             location_to_scesys = mount_location_new + f"/{SCE_SYS_NAME}"
 
-            task = [lambda: C1socket.socket_createsave(PS_UPLOADDIR, temp_savename, saveblocks)]
+            uploaded_file_paths.append(temp_savename)
+            if has_bin:
+                uploaded_file_paths.append(temp_savename + ".bin")
+            task = [lambda: C1socket.socket_createsave(PS_UPLOADDIR, temp_savename, saveblocks, format)]
             await task_handler(d_ctx, task, [])
-            uploaded_file_paths.extend([temp_savename, f"{savename}_{rand_str}.bin"])
 
             mount_paths.append(mount_location_new)
             tasks = [
@@ -184,18 +207,17 @@ class CreateSave(commands.Cog):
             await task_handler(d_ctx, tasks, [])
 
             # make paths for save
-            save_dirs = os.path.join(newDOWNLOAD_ENCRYPTED, "PS4", "SAVEDATA", user_id, title_id)
+            save_dirs = os.path.join(newDOWNLOAD_ENCRYPTED, sfo_format_get_console(format), "SAVEDATA", user_id, title_id)
             await aiofiles.os.makedirs(save_dirs)
 
             # download save at real filename path
             savepath = os.path.join(save_dirs, savename)
-            tasks = [
-                lambda: C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename, savepath),
-                lambda: C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename + ".bin", savepath + ".bin")
-            ]
+            tasks = [lambda: C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename, savepath)]
+            if has_bin:
+                tasks.append(lambda: C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename + ".bin", savepath + ".bin"))
             await task_handler(d_ctx, tasks, [])
             await fix_pfs_auth_code_info(savepath)
-        except (SocketError, FTPError, OSError, OrbisError, TaskCancelledError) as e:
+        except (SocketError, FTPError, OSError, OrbisError, TaskCancelledError, CryptoError) as e:
             status = "expected"
             if isinstance(e, OSError) and e.errno in CON_FAIL:
                 e = CON_FAIL_MSG

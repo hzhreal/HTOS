@@ -25,7 +25,7 @@ from utils.helpers import (
     psusername, upload2, error_handling, send_final, UploadOpt, UploadGoogleDriveChoice, task_handler,
     embed_construct, embed_edit
 )
-from utils.orbis import SaveBatch, SaveFile
+from utils.orbis import SaveBatch, SaveFile, save_flatten
 from utils.exceptions import PSNIDError, FileError, OrbisError, WorkspaceError, TaskCancelledError
 from utils.helpers import DiscordContext, replace_decrypted
 from utils.instance_lock import INSTANCE_LOCK_global
@@ -69,7 +69,11 @@ class Encrypt(commands.Cog):
             msg = await ctx.edit(embed=emb14)
             msg = await ctx.fetch_message(msg.id) # use message id instead of interaction token, this is so our command can last more than 15 min
             d_ctx = DiscordContext(ctx, msg) # this is for passing into functions that need both
-            uploaded_file_paths = await upload2(d_ctx, newUPLOAD_ENCRYPTED, max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=True, ignore_filename_check=False, opt=opt)
+            uploaded_file_paths = await upload2(
+                d_ctx, newUPLOAD_ENCRYPTED,
+                max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=True,
+                opt=opt
+            )
         except HTTPError as e:
             err = gdapi.get_err_str_HTTPERROR(e)
             await error_handling(msg, err, workspace_folders, None, None, None)
@@ -103,14 +107,14 @@ class Encrypt(commands.Cog):
                 return
 
             j = 1
-            for savepath in batch.savenames:
-                savefile.path = savepath
+            for save in batch:
+                savefile.save = save
                 try:
                     await savefile.construct()
 
                     emb = embed_construct(
                         embmo, description_kwargs=dict(
-                            savename=savefile.basename, j=j, savecount=batch.savecount, i=i, batches=batches
+                            savename=savefile.savename, j=j, savecount=batch.savecount, i=i, batches=batches
                         )
                     )
                     tasks = [
@@ -126,7 +130,7 @@ class Encrypt(commands.Cog):
                     completed = await replace_decrypted(
                         d_ctx, C1ftp, files, savefile.title_id,
                         batch.mount_location, upload_individually,
-                        newUPLOAD_DECRYPTED, savefile.basename, ignore_secondlayer_checks
+                        newUPLOAD_DECRYPTED, savefile.savename, ignore_secondlayer_checks
                     )
                     shutil.rmtree(newUPLOAD_DECRYPTED)
                     await aiofiles.os.mkdir(newUPLOAD_DECRYPTED)
@@ -135,20 +139,21 @@ class Encrypt(commands.Cog):
                         await embed_edit(
                             msg, embSceSys,
                             title_kwargs=dict(
-                                savename=savefile.basename
+                                savename=savefile.savename
                             )
                         )
 
-                        uploaded_file_paths_sys = (
-                            await upload2(
-                                d_ctx,
-                                newUPLOAD_DECRYPTED,
-                                max_files=len(SCE_SYS_CONTENTS),
-                                sys_files=True,
-                                ps_save_pair_upload=False,
-                                ignore_filename_check=False
-                            )
-                        )[0]
+                        uploaded_file_paths_sys = save_flatten(
+                            (
+                                await upload2(
+                                    d_ctx,
+                                    newUPLOAD_DECRYPTED,
+                                    max_files=len(SCE_SYS_CONTENTS),
+                                    sys_files=True,
+                                    ps_save_pair_upload=False,
+                                )
+                            )[0]
+                        )
                         await C1ftp.upload_scesys_contents(msg, uploaded_file_paths_sys, batch.location_to_scesys)
                         shutil.rmtree(newUPLOAD_DECRYPTED)
                         await aiofiles.os.mkdir(newUPLOAD_DECRYPTED)
@@ -164,13 +169,15 @@ class Encrypt(commands.Cog):
                     await embed_edit(
                         msg, embmidComplete,
                         description_kwargs=dict(
-                            dec_print=dec_print, savename=savefile.basename, id=playstation_id or user_id, j=j, savecount=batch.savecount, i=i, batches=batches
+                            dec_print=dec_print,
+                            savename=savefile.savename, id=playstation_id or user_id, j=j, savecount=batch.savecount,
+                            i=i, batches=batches
                         ), ignore_exc=True
                     )
                     j += 1
                 except HTTPError as e:
                     err = gdapi.get_err_str_HTTPERROR(e)
-                    await error_handling(msg, err, workspace_folders, batch.entry, mount_paths, C1ftp)
+                    await error_handling(msg, err, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                     logger.info(f"{e} - {ctx.user.name} - (expected)", exc_info=True)
                     await INSTANCE_LOCK_global.release(ctx.author.id)
                     return
@@ -183,7 +190,7 @@ class Encrypt(commands.Cog):
                     elif isinstance(e, OSError):
                         e = BASE_ERROR_MSG
                         status = "unexpected"
-                    await error_handling(msg, e, workspace_folders, batch.entry, mount_paths, C1ftp)
+                    await error_handling(msg, e, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                     if status == "expected":
                         logger.info(f"{e} - {ctx.user.name} - ({status})", exc_info=True)
                     else:
@@ -191,7 +198,7 @@ class Encrypt(commands.Cog):
                     await INSTANCE_LOCK_global.release(ctx.author.id)
                     return
                 except Exception as e:
-                    await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.entry, mount_paths, C1ftp)
+                    await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                     logger.exception(f"{e} - {ctx.user.name} - (unexpected)")
                     await INSTANCE_LOCK_global.release(ctx.author.id)
                     return
@@ -210,18 +217,18 @@ class Encrypt(commands.Cog):
             except (GDapiError, discord.HTTPException, TaskCancelledError, FileError, TimeoutError) as e:
                 if isinstance(e, discord.HTTPException):
                     e = BASE_ERROR_MSG
-                await error_handling(msg, e, workspace_folders, batch.entry, mount_paths, C1ftp)
+                await error_handling(msg, e, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                 logger.info(f"{e} - {ctx.user.name} - (expected)", exc_info=True)
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
             except Exception as e:
-                await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.entry, mount_paths, C1ftp)
+                await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                 logger.exception(f"{e} - {ctx.user.name} - (unexpected)")
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
 
             await asyncio.sleep(1)
-            await cleanup(C1ftp, None, batch.entry, mount_paths)
+            await cleanup(C1ftp, None, batch.uploaded_files, mount_paths)
             i += 1
         await cleanup_simple(workspace_folders)
         await INSTANCE_LOCK_global.release(ctx.author.id)
