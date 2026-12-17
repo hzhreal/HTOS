@@ -21,7 +21,7 @@ from psnawp_api.core.psnawp_exceptions import PSNAWPNotFoundError, PSNAWPAuthent
 
 from google_drive.gd_functions import gdapi
 from data.crypto.helpers import extra_import
-from utils.orbis import validate_save, checkid, handle_accid, get_path_len, Save, save_get_name
+from utils.orbis import validate_save, checkid, handle_accid, get_path_len, Save, save_get_name, save_flatten
 from utils.constants import (
     logger, blacklist_logger, bot, psnawp,
     NPSSO_global, UPLOAD_TIMEOUT, DISCORD_SAVEGAME_MAX, OTHER_TIMEOUT, MAX_FILES, BLACKLIST_MESSAGE, GENERAL_TIMEOUT, GENERAL_CHUNKSIZE,
@@ -622,12 +622,10 @@ async def replace_decrypted(
         async def send_chunk(msg_container: list[discord.Message], chunk: str) -> None:
             if len(msg_container) >= 100:
                 raise FileError("Unsupported save!")
-            emb = embenc_out.copy()
-            emb.title = emb.title.format(savename=savepairname)
-            emb.description = emb.description = chunk
+            emb = embed_construct(embenc_out, title_kwargs=dict(savename=savepairname))
+            emb.description = chunk
             msg = await d_ctx.ctx.send(embed=emb)
             msg_container.append(msg)
-            await asyncio.sleep(0.5)
 
         SPLITVALUE = "SLASH"
 
@@ -657,19 +655,20 @@ async def replace_decrypted(
 
         opt = UploadOpt(UploadGoogleDriveChoice.SPECIAL, False)
         try:
-            uploaded_file_paths = (
-                await upload2(
-                    d_ctx, local_download_path,
-                    max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=False, opt=opt
-                )
-            )[0]
+            uploaded_file_paths = save_flatten(
+                (
+                    await upload2(
+                        d_ctx, local_download_path,
+                        max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=False, opt=opt
+                    )
+                )[0]
+            )
         finally:
             for msg in msg_container:
                 await msg.delete(delay=0.5)
 
         if opt.method == UploadMethod.DISCORD:
-            for save in uploaded_file_paths:
-                path = save_get_name(save)
+            for path in uploaded_file_paths:
                 file = os.path.basename(path)
                 file_constructed = file.split(SPLITVALUE)
                 if file_constructed[0] == "":
@@ -679,8 +678,7 @@ async def replace_decrypted(
                 if file_constructed not in files:
                     raise FileError("A file uploaded has no match inside the savefile!")
 
-            for save in uploaded_file_paths:
-                path = save_get_name(save)
+            for path in uploaded_file_paths:
                 file = os.path.basename(path)
                 file_constructed = file.split(SPLITVALUE)
                 if file_constructed[0] == "":
