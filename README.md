@@ -148,7 +148,7 @@ That is, if you want to make modifications to the savegame without corrupting it
 ## Usage
 [USAGE.md](docs/USAGE.md)
 
-## No jailbroken PS4?
+## No jailbroken console?
 * Join my [Discord](https://discord.gg/fHfmjaCXtb) where the bot is hosted, free to use and often hosted.
 
 ## Acknowledgements
