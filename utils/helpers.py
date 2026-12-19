@@ -21,7 +21,7 @@ from psnawp_api.core.psnawp_exceptions import PSNAWPNotFoundError, PSNAWPAuthent
 
 from google_drive.gd_functions import gdapi
 from data.crypto.helpers import extra_import
-from utils.orbis import validate_save, checkid, handle_accid, get_path_len, Save, save_get_name, save_flatten
+from utils.orbis import validate_save, checkid, handle_accid, get_filename_len, get_path_len, Save, save_get_name, save_flatten
 from utils.constants import (
     logger, blacklist_logger, bot, psnawp,
     NPSSO_global, UPLOAD_TIMEOUT, DISCORD_SAVEGAME_MAX, OTHER_TIMEOUT, MAX_FILES, BLACKLIST_MESSAGE, GENERAL_TIMEOUT, GENERAL_CHUNKSIZE,
@@ -433,15 +433,14 @@ async def upload2_special(d_ctx: DiscordContext, save_location: str, max_files: 
             rel_file_path = basename.split(splitvalue)
             rel_file_path = "/".join(rel_file_path)
             rel_file_path = os.path.normpath(rel_file_path)
-            path_len = get_path_len(rel_file_path)
 
             file_name = os.path.basename(rel_file_path)
             if not file_name or file_name in (".", ".."):
                 raise FileError("Invalid file detected!")
-            if len(file_name) > MAX_FILENAME_LEN:
+            if get_filename_len(file_name) > MAX_FILENAME_LEN:
                 raise FileError(f"The length of a file name is exceeding {MAX_FILENAME_LEN}!")
 
-            if path_len > MAX_PATH_LEN:
+            if get_path_len(rel_file_path) > MAX_PATH_LEN:
                 raise FileError(f"The length of a path is exceeding {MAX_PATH_LEN}!")
 
             fp = os.path.join(save_location, rel_file_path)

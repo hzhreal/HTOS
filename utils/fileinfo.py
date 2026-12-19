@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from utils.constants import MAX_FILENAME_LEN, MAX_PATH_LEN, SEALED_KEY_ENC_SIZE, SCE_SYS_CONTENTS, SYS_FILE_MAX
-from utils.orbis import get_savedirname_filename_len, get_savedirname_path_len, get_path_len
+from utils.orbis import get_savedirname_filename_len, get_savedirname_path_len, get_filename_len, get_path_len
 from utils.conversions import bytes_to_mb
 from utils.exceptions import FileError
 
@@ -115,7 +115,7 @@ def fileinfo_process(
                 path_len = get_savedirname_path_len(fi.basename)
 
             else:
-                filename_len = len(fi.basename)
+                filename_len = get_filename_len(fi.basename)
                 path_len = get_path_len(filepath)
                 x = (fi.file_id,)
 

@@ -385,16 +385,35 @@ def validate_savedirname(savename: str) -> None:
         raise OrbisError("Invalid savename!")
 
 def get_savedirname_filename_len(savename: str) -> int:
-    filename_bin = f"{savename}_{'X' * RANDOMSTRING_LENGTH}"
-    return len(filename_bin)
+    filename = f"{savename}_{'X' * RANDOMSTRING_LENGTH}"
+    try:
+        filename = filename.encode()
+    except UnicodeEncodeError:
+        raise OrbisError("Savename must be valid UTF-8!")
+    return len(filename)
 
 def get_savedirname_path_len(savename: str) -> int:
-    filename_bin = f"{savename}_{'X' * RANDOMSTRING_LENGTH}"
-    path = PS_UPLOADDIR + "/" + filename_bin + "/"
+    filename = f"{savename}_{'X' * RANDOMSTRING_LENGTH}"
+    path = PS_UPLOADDIR + "/" + filename + "/"
+    try:
+        path = path.encode()
+    except UnicodeEncodeError:
+        raise OrbisError("Savename must be valid UTF-8!")
     return len(path)
+
+def get_filename_len(filename: str) -> int:
+    try:
+        filename = filename.encode()
+    except UnicodeEncodeError:
+        raise OrbisError("Filename must be valid UTF-8.")
+    return len(filename)
 
 def get_path_len(rel_path: str) -> int:
     path = MOUNT_LOCATION + f"/{'X' * RANDOMSTRING_LENGTH}/" + rel_path + "/"
+    try:
+        path = path.encode()
+    except UnicodeEncodeError:
+        raise OrbisError("Path must be valid UTF-8!")
     return len(path)
 
 def validate_savedirname_path(savename: str) -> None:
