@@ -6,17 +6,18 @@ Click the create thread button in the channel that the bot is in. You will get m
 Only commands like `ping` or commands that only the bot owner can do, can be done outside threads.
 
 ## Uploads
-When you are prompted to upload a save pair, what is meant is that you need to supply an encrypted save.
-What makes an encrypted save is a file and a `.bin` file corresponding to it.  
+Generally, you will be uploading "encrypted saves".
+For PS4, an encrypted save is a pair of files with the same name, just that one of them is 96 bytes and has a `.bin` extension.
+For PS5, it is just one file, usually with a `sdimg_` prefix.  
 An encrypted save is like an archive that keeps the gamesave and metadata inside.  
 
-![image](https://github.com/hzhreal/HTOS/assets/142254293/19c7a4f6-1838-4bcf-872c-f087c0c5a9be)
-Example of a save pair, `SAVEDATASGTA50000` & `SAVEDATASGTA50000.bin`.  
+![image](https://github.com/hzhreal/HTOS/assets/142254293/19c7a4f6-1838-4bcf-872c-f087c0c5a9be)  
+Example of a PS4 save pair, `SAVEDATASGTA50000` & `SAVEDATASGTA50000.bin`.
 
-![image](https://github.com/hzhreal/HTOS/assets/142254293/b8273c63-7292-4d7a-9596-e6b6e69ad8bb)
+![image](https://github.com/hzhreal/HTOS/assets/142254293/b8273c63-7292-4d7a-9596-e6b6e69ad8bb)  
 Example of the save pair above decrypted.  
 
-![image](https://github.com/hzhreal/HTOS/assets/142254293/2ed0b6b8-b18c-4a2b-94e9-5abb0b029043)
+![image](https://github.com/hzhreal/HTOS/assets/142254293/2ed0b6b8-b18c-4a2b-94e9-5abb0b029043)  
 Example of an account ID, found inside a save exported from PS4. File structure is `PS4/SAVEDATA/{account ID}/{title ID}/{files}`.  
 
 You supply these to the bot by dragging and dropping them through Discord, or by sending a public Google Drive folder link.
@@ -94,11 +95,11 @@ Both `saveblocks` and `savesize_mb` represent the same concept, you must choose 
 
 ---
 
-`/convert`: Accepts a savegame that is decrypted (second layer of encryption can be present). The savefile will be converted from PS4 to PC or vice versa.   
+`/convert`: Accepts a savegame that is decrypted (second layer of encryption can be present). The savefile will be converted from console to PC or vice versa.   
 The platform will get automatically detected, if not you will be prompted.  
 **If your game is not available**:  
-**PS4 -> PC**: Try to decrypt the PS4 save and use the decrypted file on PC.  
-**PC -> PS4**: Try to encrypt the PC savefile into a PS4 save pair.  
+**Console -> PC**: Try to decrypt the console save and use the decrypted file on PC.  
+**PC -> Console**: Try to encrypt the PC savefile into a console save.  
 
 **Arguments**:  
 `game`: Game of the savefile.  
@@ -115,7 +116,7 @@ The platform will get automatically detected, if not you will be prompted.
 `/change picture`: Accepts a save pair that will get resigned and the save picture will get swapped.  
 
 **Arguments**:  
-`picture`: Image file that you want to use. A PNG file with resolution 228x128 and maximum size of 116736 bytes is expected.  
+`picture`: Image file that you want to use. Default maximum size is 2 MB.  
 
 ---
 

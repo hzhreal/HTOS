@@ -11,40 +11,37 @@ import aiofiles
 import aiofiles.os
 import errno
 
+from collections.abc import Awaitable, Callable
 from discord.ext import pages
 from dataclasses import dataclass
-from typing import Callable, Awaitable, Any
+from typing import Any
 from enum import Enum
 from discord.ui.item import Item
 from psnawp_api.core.psnawp_exceptions import PSNAWPNotFoundError, PSNAWPAuthenticationError
 
 from google_drive.gd_functions import gdapi
 from data.crypto.helpers import extra_import
-from utils.orbis import (
-    parse_pfs_header, parse_sealedkey, checkid, handle_accid,
-    get_savedirname_path_len, get_savedirname_filename_len, get_path_len
-)
+from utils.orbis import validate_save, checkid, handle_accid, get_filename_len, get_path_len, Save, save_get_name, save_flatten
 from utils.constants import (
     logger, blacklist_logger, bot, psnawp,
-    NPSSO_global, UPLOAD_TIMEOUT, DISCORD_SAVEGAME_MAX, SCE_SYS_CONTENTS, OTHER_TIMEOUT, MAX_FILES, BLACKLIST_MESSAGE, GENERAL_TIMEOUT, GENERAL_CHUNKSIZE,
+    NPSSO_global, UPLOAD_TIMEOUT, DISCORD_SAVEGAME_MAX, OTHER_TIMEOUT, MAX_FILES, BLACKLIST_MESSAGE, GENERAL_TIMEOUT, GENERAL_CHUNKSIZE,
     BOT_DISCORD_UPLOAD_LIMIT, MAX_PATH_LEN, MAX_FILENAME_LEN, PSN_USERNAME_RE, RANDOMSTRING_LENGTH, CON_FAIL_MSG, EMBED_DESC_LIMIT, EMBED_FIELD_LIMIT,
-    EMBED_TITLE_LIMIT, SYS_FILE_MAX, SEALED_KEY_ENC_SIZE, DISCORD_TOTAL_SIZE_LIMIT
+    EMBED_TITLE_LIMIT, DISCORD_TOTAL_SIZE_LIMIT
 )
 from utils.embeds import (
     embUtimeout, embnt, emb8, embvalidpsn, cancel_notify_emb,
-    embe, embuplSuccess, embuplSuccess1, embencupl,
+    embe, embuplSuccess, embencupl,
     embenc_out, embencinst, embgdout, embgames, embgame, embwlcom,
 )
 from utils.exceptions import PSNIDError, FileError, WorkspaceError, TaskCancelledError
 from utils.workspace import (
     fetch_accountid_db, write_accountid_db, cleanup, cleanup_simple,
-    write_threadid_db, get_savenames_from_bin_ext, blacklist_check_db,
-    fetch_threadid_db_thread
+    write_threadid_db, blacklist_check_db, fetch_threadid_db_thread, StoredSaves
 )
 from utils.extras import generate_random_string
-from utils.conversions import bytes_to_mb
 from utils.instance_lock import INSTANCE_LOCK_global
 from utils.zip_archive import zip_pack
+from utils.fileinfo import FileInfo, fileinfo_process
 
 @dataclass
 class DiscordContext:
@@ -129,10 +126,6 @@ class UploadMethod(Enum):
 class UploadGoogleDriveChoice(Enum):
     STANDARD = 0
     SPECIAL = 1
-
-class ReturnTypes(Enum):
-    EXIT = 0
-    SUCCESS = 1
 
 @dataclass
 class UploadOpt:
@@ -307,6 +300,9 @@ async def task_handler(d_ctx: DiscordContext, ordered_tasks: list[Callable[[], A
                 raise TaskCancelledError(e)
             raise TaskCancelledError("CANCELLED!")
 
+    if cancel_task is None:
+        return result
+
     cancel_task.cancel()
     try:
         await cancel_task
@@ -317,116 +313,14 @@ async def task_handler(d_ctx: DiscordContext, ordered_tasks: list[Callable[[], A
 
     return result
 
-def save_pair_check(attachments: list[discord.message.Attachment]) -> list[discord.message.Attachment]:
-    """Makes sure the save pair through discord upload is valid."""
-    valid_attachments_check1 = []
-    for attachment in attachments:
-        filename = get_name_attachment(attachment)
-        filename_len = get_savedirname_filename_len(filename)
-        path_len = get_savedirname_path_len(filename)
-
-        if filename_len > MAX_FILENAME_LEN:
-            raise FileError(f"The length of a file name exceeds {MAX_FILENAME_LEN}!")
-
-        elif path_len > MAX_PATH_LEN:
-            raise FileError(f"The length of a path is exceeding {MAX_PATH_LEN}!")
-
-        elif filename.endswith(".bin"):
-            if attachment.size != SEALED_KEY_ENC_SIZE:
-                raise FileError(f"Invalid .bin file uploaded!")
-            else:
-                valid_attachments_check1.append(attachment)
-        else:
-            if attachment.size > DISCORD_SAVEGAME_MAX:
-                raise FileError(f"The size of a file exceeds {bytes_to_mb(DISCORD_SAVEGAME_MAX)} MB!")
-            else:
-                valid_attachments_check1.append(attachment)
-
-    valid_attachments_final = []
-    for attachment in valid_attachments_check1:
-        filename = get_name_attachment(attachment)
-        if filename.endswith(".bin"): # look for corresponding file
-            for attachment_nested in valid_attachments_check1:
-                filename_nested = get_name_attachment(attachment_nested)
-                if filename_nested == filename: continue
-
-                elif filename_nested == os.path.splitext(filename)[0]:
-                    valid_attachments_final.append(attachment)
-                    valid_attachments_final.append(attachment_nested)
-                    break
-
-    return valid_attachments_final
-
-def check_saves(
-    attachments: list[discord.message.Attachment],
-    ps_save_pair_upload: bool,
-    sys_files: bool,
-    ignore_filename_check: bool,
-    ignore_dupe_check: bool,
-) -> tuple[list[discord.message.Attachment], int]:
-    """Handles file checks universally through discord upload."""
-
-    if ps_save_pair_upload:
-        ignore_dupe_check = False
-
-    valid_files = []
-    total_size = 0
-
-    if ps_save_pair_upload:
-        # assume the normal orbis filesystem is case sensitive
-        # this should be a case sensitive check
-        # that works on both case sensitive and case insensitive filesystems
-        # that is because of batch logic (new batch is made if dupe exists on filesystem)
-        if not ignore_dupe_check:
-            basenames = set()
-            for attachment in attachments:
-                basename = get_name_attachment(attachment)
-                if basename in basenames:
-                    raise FileError("Duplicate file detected (case-sensitive check)!")
-                basenames.add(basename)
-
-        valid_files = save_pair_check(attachments)
-        for attachment in valid_files:
-            total_size += attachment.size
-        return valid_files, total_size
-
-    # assume files inside save containers are case insensitive by default (which is the scope of this branch)
-    # this should be a case insensitive check
-    # that works on both case sensitive and case insensitive filesystems
-    if not ignore_dupe_check:
-        basenames = set()
-        for attachment in attachments:
-            basename = get_name_attachment(attachment)
-            if basename.lower() in basenames:
-                raise FileError("Duplicate file detected (case-insensitive check)!")
-            basenames.add(basename.lower())
-
-    for attachment in attachments:
-        filename = get_name_attachment(attachment)
-        if len(filename) > MAX_FILENAME_LEN and not ignore_filename_check:
-            raise FileError(f"The length of a file name exceeds {MAX_FILENAME_LEN}!")
-
-        elif attachment.size > DISCORD_SAVEGAME_MAX:
-            raise FileError(f"The size of a file exceeds {bytes_to_mb(DISCORD_SAVEGAME_MAX)} MB!")
-
-        elif sys_files and (filename not in SCE_SYS_CONTENTS or attachment.size > SYS_FILE_MAX):
-            raise FileError("Invalid sce_sys file uploaded!")
-
-        else:
-            total_size += attachment.size
-            valid_files.append(attachment)
-
-    return valid_files, total_size
-
 async def upload2(
           d_ctx: DiscordContext,
           save_location: str,
           max_files: int,
           sys_files: bool,
           ps_save_pair_upload: bool,
-          ignore_filename_check: bool,
           opt: UploadOpt | None = None
-        ) -> list[list[str]]:
+        ) -> list[ list[Save] ]:
 
     if opt is None:
         opt = UploadOpt(UploadGoogleDriveChoice.STANDARD, False)
@@ -437,38 +331,42 @@ async def upload2(
         raise FileError(f"Attachments uploaded cannot exceed {max_files}!")
 
     elif len(message.attachments) >= 1:
-        attachments = message.attachments
         uploaded_file_paths = []
         download_cycle = []
 
-        valid_attachments, total_size = check_saves(
-            attachments, ps_save_pair_upload, sys_files, ignore_filename_check, False
+        valid_attachments: list[tuple[discord.Attachment, discord.Attachment] | tuple[discord.Attachment]] \
+        = fileinfo_process(
+            (FileInfo(
+                dirname="", dir_id=None, basename=get_name_attachment(a), size=a.size, file_id=a
+            ) for a in message.attachments),
+            DISCORD_SAVEGAME_MAX, DISCORD_TOTAL_SIZE_LIMIT,
+            ps_save_pair_upload,
+            sys_files
         )
         filecount = len(valid_attachments)
         if filecount == 0:
-            raise FileError("Invalid files uploaded, or no files found!")
-        if total_size > DISCORD_TOTAL_SIZE_LIMIT:
-            raise FileError(f"Total size cannot exceed {bytes_to_mb(self.DISCORD_TOTAL_SIZE_LIMIT)} MB!")
+            raise FileError("Invalid files uploaded!")
 
         await d_ctx.msg.edit(embed=cancel_notify_emb)
         await asyncio.sleep(1)
 
         i = 1
         for attachment in valid_attachments:
-            task = [lambda: download_attachment(attachment, save_location)]
-            file_path = (await task_handler(d_ctx, task, []))[0]
+            task = [lambda a=a: download_attachment(a, save_location) for a in attachment]
+            file_paths: Save = tuple(await task_handler(d_ctx, task, []))
 
-            # run a quick check
-            if ps_save_pair_upload and not attachment.filename.endswith(".bin"):
-                await parse_pfs_header(file_path)
-            elif ps_save_pair_upload and attachment.filename.endswith(".bin"):
-                await parse_sealedkey(file_path)
+            if ps_save_pair_upload:
+                await validate_save(file_paths)
 
-            emb = embuplSuccess.copy()
-            emb.description = emb.description.format(filename=attachment.filename, i=i, filecount=filecount)
-            await d_ctx.msg.edit(embed=emb)
+            save = attachment[0]
+            await embed_edit(
+                d_ctx.msg,
+                embuplSuccess, description_kwargs=dict(
+                    filename=get_name_attachment(save), i=i, filecount=filecount
+                )
+            )
 
-            download_cycle.append(file_path)
+            download_cycle.append(file_paths)
             i += 1
         uploaded_file_paths.append(download_cycle)
         opt.method = UploadMethod.DISCORD
@@ -483,9 +381,13 @@ async def upload2(
         folder_id = gdapi.get_folderid(google_drive_link)
         if opt.gd_choice == UploadGoogleDriveChoice.STANDARD:
             task = [lambda: gdapi.downloadsaves_recursive(
-                d_ctx.msg, folder_id, save_location,
-                max_files, SCE_SYS_CONTENTS if sys_files else None,
-                ps_save_pair_upload, ignore_filename_check, opt.gd_allow_duplicates
+                d_ctx.msg,
+                folder_id,
+                save_location,
+                max_files,
+                sys_files,
+                ps_save_pair_upload,
+                opt.gd_allow_duplicates
             )]
         else:
             task = [lambda: gdapi.downloadfiles_recursive(d_ctx.msg, save_location, folder_id, max_files)]
@@ -499,82 +401,46 @@ async def upload2(
 
     return uploaded_file_paths
 
-async def upload1(d_ctx: DiscordContext, save_location: str) -> str:
-    message = await wait_for_msg(d_ctx.ctx, upl_check, embUtimeout, timeout=UPLOAD_TIMEOUT)
-
-    if len(message.attachments) == 1:
-        attachment = message.attachments[0]
-        filename = get_name_attachment(attachment)
-
-        if len(filename) > MAX_FILENAME_LEN:
-            await message.delete()
-            raise FileError(f"File name length is exceeding {MAX_FILENAME_LEN}!")
-
-        elif attachment.size > DISCORD_SAVEGAME_MAX:
-            await message.delete()
-            raise FileError(f"File size is exceeding {bytes_to_mb(DISCORD_SAVEGAME_MAX)} MB!")
-
-        else:
-            task = [lambda: download_attachment(attachment, save_location)]
-            file_path = (await task_handler(d_ctx, task, []))[0]
-
-            emb = embuplSuccess1.copy()
-            emb.description = emb.description.format(filename=attachment.filename)
-            await message.delete()
-            await d_ctx.msg.edit(embed=emb)
-
-    elif is_exit(message.content):
-        raise TimeoutError("EXITED!")
-
-    else:
-        google_drive_link = message.content
-        await message.delete()
-        folder_id = gdapi.get_folderid(google_drive_link)
-        task = [lambda: gdapi.downloadfiles_recursive(d_ctx.msg, save_location, folder_id, 1)]
-        try:
-            files = await task_handler(d_ctx, task, [])
-        except asyncio.TimeoutError:
-            raise TimeoutError("TIMED OUT!")
-        file_path = files[0][0][0]
-
-    return file_path
-
-async def upload2_special(d_ctx: DiscordContext, save_location: str, max_files: int, splitvalue: str) -> list[str]:
+async def upload2_special(d_ctx: DiscordContext, save_location: str, max_files: int, splitvalue: str) -> list[Save]:
     message = await wait_for_msg(d_ctx.ctx, upl_check, embUtimeout, timeout=UPLOAD_TIMEOUT)
 
     if len(message.attachments) > max_files:
         raise FileError(f"Attachments uploaded cannot exceed {max_files}!")
 
     elif len(message.attachments) >= 1:
-        attachments = message.attachments
         uploaded_file_paths = []
 
-        valid_attachments, total_size = check_saves(attachments, False, False, True, True)
+        valid_attachments: list[tuple[discord.Attachment]] \
+        = fileinfo_process(
+            (FileInfo(
+                dirname="", dir_id=None, basename=get_name_attachment(a), size=a.size, file_id=a
+            ) for a in message.attachments),
+            DISCORD_SAVEGAME_MAX, DISCORD_TOTAL_SIZE_LIMIT,
+            save_pair=False,
+            sys_files=False
+        )
         filecount = len(valid_attachments)
         if filecount == 0:
             raise FileError("Invalid files uploaded!")
-        if total_size > DISCORD_TOTAL_SIZE_LIMIT:
-            raise FileError(f"Total size cannot exceed {bytes_to_mb(self.DISCORD_TOTAL_SIZE_LIMIT)} MB!")
 
         await d_ctx.msg.edit(embed=cancel_notify_emb)
         await asyncio.sleep(1)
 
         out_fpaths = set()
         sl = os.path.realpath(save_location)
-        for attachment in valid_attachments:
+        for (attachment,) in valid_attachments:
             basename = get_name_attachment(attachment)
             rel_file_path = basename.split(splitvalue)
             rel_file_path = "/".join(rel_file_path)
             rel_file_path = os.path.normpath(rel_file_path)
-            path_len = get_path_len(rel_file_path)
 
             file_name = os.path.basename(rel_file_path)
             if not file_name or file_name in (".", ".."):
                 raise FileError("Invalid file detected!")
-            if len(file_name) > MAX_FILENAME_LEN:
+            if get_filename_len(file_name) > MAX_FILENAME_LEN:
                 raise FileError(f"The length of a file name is exceeding {MAX_FILENAME_LEN}!")
 
-            if path_len > MAX_PATH_LEN:
+            if get_path_len(rel_file_path) > MAX_PATH_LEN:
                 raise FileError(f"The length of a path is exceeding {MAX_PATH_LEN}!")
 
             fp = os.path.join(save_location, rel_file_path)
@@ -588,7 +454,7 @@ async def upload2_special(d_ctx: DiscordContext, save_location: str, max_files: 
                 raise FileError("Duplicate file detected (case-insensitive check)!")
             out_fpaths.add(rel_file_path.lower())
         i = 1
-        for attachment in valid_attachments:
+        for (attachment,) in valid_attachments:
             basename = get_name_attachment(attachment)
             rel_file_path = basename.split(splitvalue)
             rel_file_path = "/".join(rel_file_path)
@@ -600,11 +466,14 @@ async def upload2_special(d_ctx: DiscordContext, save_location: str, max_files: 
             task = [lambda: download_attachment(attachment, dir_path, file_name)]
             full_path = (await task_handler(d_ctx, task, []))[0]
 
-            emb = embuplSuccess.copy()
-            emb.description = emb.description.format(filename=rel_file_path, i=i, filecount=filecount)
-            await d_ctx.msg.edit(embed=emb)
+            await embed_edit(
+                d_ctx.msg,
+                embuplSuccess, description_kwargs=dict(
+                    filename=rel_file_path, i=i, filecount=filecount
+                )
+            )
 
-            uploaded_file_paths.append(full_path)
+            uploaded_file_paths.append((full_path,))
             i += 1
 
         await message.delete()
@@ -721,12 +590,24 @@ async def replace_decrypted(
             last_N = cwd_here.pop(len(cwd_here) - 1)
             cwd_here = "/".join(cwd_here)
 
-            emb = embencupl.copy()
-            emb.title = emb.title.format(savename=savepairname)
-            emb.description = emb.description.format(filename=file)
-            await d_ctx.msg.edit(embed=emb)
+            await embed_edit(
+                d_ctx.msg, embencupl,
+                title_kwargs=dict(
+                    savename=savepairname
+                ),
+                description_kwargs=dict(
+                    filename=file
+                )
+            )
 
-            attachment_path = await upload1(d_ctx, local_download_path)
+            attachment_path = save_get_name(
+                (
+                    await upload2(
+                        d_ctx, local_download_path,
+                        max_files=1, sys_files=False, ps_save_pair_upload=False
+                    )
+                )[0][0]
+            )
             new_path = os.path.join(local_download_path, last_N)
             await aiofiles.os.replace(attachment_path, new_path) # use replace to prevent collision
 
@@ -740,19 +621,22 @@ async def replace_decrypted(
         async def send_chunk(msg_container: list[discord.Message], chunk: str) -> None:
             if len(msg_container) >= 100:
                 raise FileError("Unsupported save!")
-            emb = embenc_out.copy()
-            emb.title = emb.title.format(savename=savepairname)
-            emb.description = emb.description = chunk
+            emb = embed_construct(embenc_out, title_kwargs=dict(savename=savepairname))
+            emb.description = chunk
             msg = await d_ctx.ctx.send(embed=emb)
             msg_container.append(msg)
-            await asyncio.sleep(0.5)
 
         SPLITVALUE = "SLASH"
 
-        emb = embencinst.copy()
-        emb.title = emb.title.format(savename=savepairname)
-        emb.description = emb.description.format(splitvalue=SPLITVALUE)
-        await d_ctx.msg.edit(embed=emb)
+        await embed_edit(
+            d_ctx.msg, embencinst,
+            title_kwargs=dict(
+                savename=savepairname
+            ),
+            description_kwargs=dict(
+                splitvalue=SPLITVALUE
+            )
+        )
         await asyncio.sleep(2)
 
         msg_container: list[discord.Message] = []
@@ -770,12 +654,14 @@ async def replace_decrypted(
 
         opt = UploadOpt(UploadGoogleDriveChoice.SPECIAL, False)
         try:
-            uploaded_file_paths = (
-                await upload2(
-                    d_ctx, local_download_path,
-                    max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=False, ignore_filename_check=True, opt=opt
-                )
-            )[0]
+            uploaded_file_paths = save_flatten(
+                (
+                    await upload2(
+                        d_ctx, local_download_path,
+                        max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=False, opt=opt
+                    )
+                )[0]
+            )
         finally:
             for msg in msg_container:
                 await msg.delete(delay=0.5)
@@ -845,9 +731,12 @@ async def send_final(d_ctx: DiscordContext, file_name: str, zip_dir: str, shared
             raise FileError("Failed to upload file.")
     else:
         task = [lambda: gdapi.uploadzip(d_ctx.msg, final_file, file_name, shared_gd_folderid)]
-        file_url = await task_handler(d_ctx, task, [])
-        emb = embgdout.copy()
-        emb.description = emb.description.format(url=file_url[0], extra_msg=extra_msg)
+        file_url = (await task_handler(d_ctx, task, []))[0]
+        emb = embed_construct(
+            embgdout, description_kwargs=dict(
+                url=file_url, extra_msg=extra_msg
+            )
+        )
         await d_ctx.ctx.send(embed=emb, reference=d_ctx.msg)
 
 def qr_check(message: discord.Message, ctx: discord.ApplicationContext, max_index: int, exit_val: str = DEFAULT_EXIT_VAL) -> bool:
@@ -861,7 +750,7 @@ def qr_check(message: discord.Message, ctx: discord.ApplicationContext, max_inde
             return False
     return False
 
-async def qr_interface_main(d_ctx: DiscordContext, stored_saves: dict[str, dict[str, dict[str, str]]]) -> tuple[str, dict[str, dict[str, str]]]:
+async def qr_interface_main(d_ctx: DiscordContext, stored_saves: StoredSaves) -> tuple[str, dict[str, dict[str, list[Save]]]]:
     game_desc = ""
     game_msgs = []
     selection = {}
@@ -874,14 +763,14 @@ async def qr_interface_main(d_ctx: DiscordContext, stored_saves: dict[str, dict[
         if len(game_desc + game_info) <= EMBED_DESC_LIMIT:
             game_desc += game_info
         else:
-            emb.description = emb.description = game_desc
+            emb.description = game_desc
             msg = await d_ctx.ctx.respond(embed=emb)
             game_msgs.append(msg)
             game_desc = game_info
         selection[entries_added] = game
         entries_added += 1
     if game_desc:
-        emb.description = emb.description = game_desc
+        emb.description = game_desc
         msg = await d_ctx.ctx.respond(embed=emb)
         game_msgs.append(msg)
 
@@ -910,11 +799,11 @@ async def qr_interface_main(d_ctx: DiscordContext, stored_saves: dict[str, dict[
         raise WorkspaceError("Could not find game!")
     return game, selected_game
 
-async def run_qr_paginator(d_ctx: DiscordContext, stored_saves: dict[str, dict[str, dict[str, str]]]) -> tuple[ReturnTypes, list[str]]:
+async def run_qr_paginator(d_ctx: DiscordContext, stored_saves: StoredSaves) -> list[Save]:
     while True:
         game, game_dict = await qr_interface_main(d_ctx, stored_saves)
         if not game and not game_dict:
-            return ReturnTypes.EXIT, []
+            return []
 
         pages_list = []
         selection = {}
@@ -924,7 +813,7 @@ async def run_qr_paginator(d_ctx: DiscordContext, stored_saves: dict[str, dict[s
         emb.title = game
 
         for titleid, titleid_dict in game_dict.items():
-            for savedesc, path in titleid_dict.items():
+            for savedesc, saves in titleid_dict.items():
                 if fields_added == EMBED_FIELD_LIMIT:
                     pages_list.append(emb)
                     emb = emb.copy()
@@ -932,7 +821,7 @@ async def run_qr_paginator(d_ctx: DiscordContext, stored_saves: dict[str, dict[s
                     fields_added = 0
 
                 emb.add_field(name=titleid, value=f"{entries_added + 1}. {savedesc}")
-                selection[entries_added] = path
+                selection[entries_added] = saves
                 entries_added += 1
                 fields_added += 1
         pages_list.append(emb)
@@ -962,11 +851,7 @@ async def run_qr_paginator(d_ctx: DiscordContext, stored_saves: dict[str, dict[s
         if is_exit(message.content, "BACK"):
             continue
 
-        selected_save = selection[int(message.content) - 1]
-        savenames = await get_savenames_from_bin_ext(selected_save)
-        if len(savenames) == 0:
-            raise WorkspaceError("Failed to get saves!")
-        return ReturnTypes.SUCCESS, [os.path.join(selected_save, x) for x in savenames]
+        return selection[int(message.content) - 1]
 
 def embed_construct(
     embed: discord.Embed,

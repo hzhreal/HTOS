@@ -144,6 +144,7 @@ class Logger:
         self.write("[WARNING]", msg)
 
     def error(self, msg: str) -> None:
+        assert isinstance(self.settings, Settings)
         if self.settings.verbose_errors.value:
             return self.exception(msg)
         self.write("[ERROR]", msg)

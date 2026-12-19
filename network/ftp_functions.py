@@ -1,3 +1,8 @@
+from __future__ import annotations
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from utils.orbis import Save
+
 import aioftp
 import os
 import discord
@@ -14,6 +19,7 @@ from utils.constants import (
 )
 from utils.embeds import embuplSuccess
 from utils.conversions import minutes_to_seconds
+from utils.extras import derandify_path
 
 FTP_SEMAPHORE_ALT = asyncio.Semaphore(16)
 
@@ -259,21 +265,18 @@ class FTPps:
             logger.error("Failed to connect to FTP!")
             raise FTPError("FTP ERROR!")
 
-    async def dlencrypted_bulk(self, account_id: str, savename: str, title_id: str) -> str:
-        savefilespath = os.path.join(self.download_encrypted_path, "PS4", "SAVEDATA", account_id, title_id)
-        await aiofiles.os.makedirs(savefilespath, exist_ok=True)
+    async def dlencrypted_bulk(self, account_id: str, save_randified: Save, title_id: str) -> str:
+        from utils.orbis import save_get_console_name
+        out_dir = os.path.join(self.download_encrypted_path, save_get_console_name(save_randified), "SAVEDATA", account_id, title_id)
+        await aiofiles.os.makedirs(out_dir, exist_ok=True)
 
         try:
             async with aioftp.Client.context(self.ip, self.port, **self.TIMEOUTS) as ftp:
                 await ftp.change_directory(self.savepair_remote_path)
-                new_savename = savename.rsplit("_", 1)[0]
-                new_savepath = os.path.join(savefilespath, new_savename)
-                await self.download_stream(ftp, savename, new_savepath)
-
-                savename_bin = savename + ".bin"
-                new_savenames_bin = new_savename + ".bin"
-                new_savepath_bin = os.path.join(savefilespath, new_savenames_bin)
-                await self.download_stream(ftp, savename_bin, new_savepath_bin)
+                for basename in save_randified:
+                    savename = derandify_path(basename)
+                    path = os.path.join(out_dir, savename)
+                    await self.download_stream(ftp, basename, path)
 
         except AIOFTPException as e:
             logger.exception(f"[FTP ERROR]: {e}")
@@ -282,18 +285,15 @@ class FTPps:
             logger.error("Failed to connect to FTP!")
             raise FTPError("FTP ERROR!")
 
-        return new_savepath
+        return os.path.join(out_dir, derandify_path(save_randified[0]))
 
-    async def uploadencrypted_bulk(self, savename: str) -> None:
-        savefiles = [os.path.join(self.upload_encrypted_path, savename), os.path.join(self.upload_encrypted_path, savename + ".bin")]
-
+    async def uploadencrypted_bulk(self, save_basename: Save) -> None:
         try:
             async with aioftp.Client.context(self.ip, self.port, **self.TIMEOUTS) as ftp:
                 await ftp.change_directory(self.savepair_remote_path)
 
-                for file in savefiles:
-                    basename = os.path.basename(file)
-                    await self.upload_stream(ftp, file, basename)
+                for basename in save_basename:
+                    await self.upload_stream(ftp, os.path.join(self.upload_encrypted_path, basename), basename)
 
         except AIOFTPException as e:
             logger.exception(f"[FTP ERROR]: {e}")

@@ -1,24 +1,24 @@
 import asyncio
 import os
+import shutil
 
 from nicegui import ui, app
 from nicegui.events import ValueChangeEventArguments
 from webview import FileDialog
-from aiofiles.ospath import isdir, getsize
-from aiofiles.os import makedirs
+from aiofiles.ospath import isdir
+from aiofiles.os import makedirs, mkdir
 
 from app_core.models import Profiles, Logger, Settings, TabBase
-from app_core.helpers import prepare_save_input_folder, calculate_foldersize, get_files_nonrecursive
+from app_core.helpers import prepare_save_input_folder, get_files, copy_files_dir
 from data.crypto.exceptions import CryptoError
 from data.crypto.helpers import extra_import
 from network.socket_functions import C1socket
 from network.ftp_functions import FTPps
 from network.exceptions import SocketError, FTPError
-from utils.constants import IP, PORT_FTP, PS_UPLOADDIR, SCE_SYS_CONTENTS, SCE_SYS_NAME
+from utils.constants import IP, PORT_FTP, PS_UPLOADDIR
 from utils.workspace import init_workspace, cleanup, cleanup_simple
 from utils.orbis import SaveBatch, SaveFile
 from utils.exceptions import OrbisError, FileError
-from utils.conversions import bytes_to_mb
 from utils.extras import completed_print
 
 class Encrypt(TabBase):
@@ -55,12 +55,13 @@ class Encrypt(TabBase):
 
         p = self.profiles.selected_profile.copy()
         ignore_secondlayer_checks = self.ignore_secondlayer_checks_checkbox.value
+        recursivity = self.settings.recursivity.value
 
         self.logger.clear()
         self.logger.info("Starting encrypt...")
 
         newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED, newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH = init_workspace()
-        workspace_folders = [newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED, 
+        workspace_folders = [newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED,
                             newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH]
         for folder in workspace_folders:
             try:
@@ -75,7 +76,7 @@ class Encrypt(TabBase):
         mount_paths = []
 
         try:
-            saves = await prepare_save_input_folder(self.settings, self.logger, self.in_folder, newUPLOAD_ENCRYPTED)
+            saves = await prepare_save_input_folder(self.in_folder, newUPLOAD_ENCRYPTED, recursivity)
         except OrbisError as e:
             await cleanup_simple(workspace_folders)
             self.logger.error(f"`{str(e)}` Stopping...")
@@ -103,13 +104,12 @@ class Encrypt(TabBase):
                return
 
             j = 1
-            for savepath in batch.savenames:
-                savefile.path = savepath
+            for save in batch:
+                savefile.save = save
                 try:
-                    pfs_size = await getsize(savepath) # check has already been done
                     await savefile.construct()
                     info = f"(save {j}/{batch.savecount}, batch {i}/{batches})"
-                    self.logger.info(f"Encrypting **{savefile.basename}**, {info}...")
+                    self.logger.info(f"Encrypting **{savefile.savename}**, {info}...")
 
                     await savefile.dump()
                     await savefile.download_sys_elements([savefile.ElementChoice.SFO])
@@ -118,51 +118,39 @@ class Encrypt(TabBase):
                     if len(files) == 0:
                         raise FileError("Could not list any decrypted saves!")
                     parsed_list = self.parse_filelist(files)
-                    t = f"### {savefile.basename} ({savefile.title_id})\n\n" + parsed_list
+                    t = f"### {savefile.savename} ({savefile.title_id})\n\n" + parsed_list
                     self.encrypt_folder_list.write(None, t)
                     self.show_encrypt_objs()
                     self.logger.info("Waiting for folder to encrypt...")
                     await self.event.wait()
 
-                    encrypt_foldersize, encrypt_files = await calculate_foldersize(self.settings, self.encrypt_folder)
-                    if encrypt_foldersize > pfs_size:
-                        raise OrbisError(f"The files you are uploading for this save exceeds the savesize {bytes_to_mb(pfs_size)} MB!")
+                    encrypt_files = await get_files(self.encrypt_folder, recursivity)
+                    await copy_files_dir(encrypt_files, self.encrypt_folder, newUPLOAD_DECRYPTED)
+
                     if not ignore_secondlayer_checks:
                         self.logger.info("Doing second layer checks...")
-                        for file in encrypt_files:
-                            if os.path.basename(file) in SCE_SYS_CONTENTS:
-                                continue
-                            await extra_import(savefile.title_id, file, savefile.basename)
-                    if self.settings.recursivity.value:
-                        await C1ftp.upload_folder(batch.mount_location, self.encrypt_folder)
-                    else:
-                        for file in encrypt_files:
-                            remote_path = os.path.join(batch.mount_location, os.path.basename(file))
-                            await C1ftp.upload_file_streamed(file, remote_path)
+                        await extra_import(savefile.title_id, newUPLOAD_DECRYPTED, savefile.savename)
 
-                        sys_folder = os.path.join(self.encrypt_folder, SCE_SYS_NAME)
-                        if await isdir(sys_folder):
-                            sys_files = await get_files_nonrecursive(sys_folder)
-                            for sys_file in sys_files:
-                                remote_path = os.path.join(batch.location_to_scesys, os.path.basename(sys_file))
-                                await C1ftp.upload_file_streamed(sys_file, remote_path)
-                            encrypt_files.extend(sys_files)
+                    await C1ftp.upload_folder(batch.mount_location, newUPLOAD_DECRYPTED)
+                    shutil.rmtree(newUPLOAD_DECRYPTED)
+                    await mkdir(newUPLOAD_DECRYPTED)
+
                     idx = len(self.encrypt_folder) + (self.encrypt_folder[-1] != os.path.sep)
                     completed = [x[idx:] for x in encrypt_files]
                     dec_print = completed_print(completed)
 
                     await savefile.download_sys_elements([savefile.ElementChoice.SFO])
                     await savefile.resign()
-                    self.logger.info(f"Encrypted `{dec_print}` into **{savefile.basename}** for {p}, {info}.")
+                    self.logger.info(f"Encrypted `{dec_print}` into **{savefile.savename}** for {p}, {info}.")
                 except (SocketError, FTPError, OrbisError, FileError, CryptoError, OSError) as e:
-                    await cleanup(C1ftp, workspace_folders, batch.entry, mount_paths)
+                    await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
                     self.logger.error(f"`{str(e)}` Stopping...")
                     self.event.clear()
                     self.hide_encrypt_objs()
                     self.enable_buttons()
                     return
                 except Exception:
-                    await cleanup(C1ftp, workspace_folders, batch.entry, mount_paths)
+                    await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
                     self.logger.exception("Unexpected error. Stopping...")
                     self.event.clear()
                     self.hide_encrypt_objs()
@@ -171,7 +159,7 @@ class Encrypt(TabBase):
                 self.hide_encrypt_objs()
                 self.event.clear()
                 j += 1
-            await cleanup(C1ftp, workspace_folders, batch.entry, mount_paths)
+            await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
             self.logger.info(f"Encrypted files into **{batch.printed}** for {p} (batch {i}/{batches}).")
             self.logger.info(f"Batch can be found at ```{batch.fInstance.download_encrypted_path}```.")
             i += 1

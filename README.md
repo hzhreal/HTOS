@@ -1,5 +1,5 @@
 # HTOS
-A Discord bot and app to manage external PS4 saves using a jailbroken PS4.
+A Discord bot and app to manage external PS4 or both PS4 and PS5 saves using a jailbroken PS4 or PS5, respectively.
 
 ## Features
 * Resign encrypted saves.
@@ -9,7 +9,7 @@ A Discord bot and app to manage external PS4 saves using a jailbroken PS4.
 * Change the picture of encrypted saves.
 * Change the titles of encrypted saves.
 * Quickly resign pre stored saves.
-* Convert gamesaves from PS4 to PC or vice versa (some games require extra implementation, see table below).
+* Convert gamesaves from PS4/PS5 to PC or vice versa (some games require extra implementation, see table below).
 * Add quick cheats to your games (available games are in table below).
 * Apply Save Wizard quick codes to your saves.
 * Create saves from scratch.
@@ -19,97 +19,97 @@ A Discord bot and app to manage external PS4 saves using a jailbroken PS4.
 ## Table of games with extra implementation
 Certain games need to have an extra implementation for it to work out of the box.  
 
-| Game                                                | Second layer            | PS4 -> PC conversion and vice versa | Quick cheats             | Extra re-region support            |
-| --------------------------------------------------- | ----------------------- | ----------------------------------- | ------------------------ | -----------------------------------|
-| Alien: Isolation                                    | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Balatro                                             | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Borderlands 3                                       | :white_check_mark:      | :white_check_mark:                  | :black_circle:           | :white_circle:                     |
-| Call of Duty: Black Ops                             | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Call of Duty: Black Ops II                          | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Castle Crashers Remastered                          | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Crisis Core: Final Fantasy VII                      | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Dark Souls: Remastered                              | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_check_mark:                 |
-| DC Universe Online                                  | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Dead Island 1                                       | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Dead Island 2                                       | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Dead or Alive 5: Last Round                         | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Dead or Alive 6                                     | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Dead Rising                                         | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Death Stranding                                     | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Diablo III                                          | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Digimon World: Next Order                           | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Dying Light 1                                       | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Dying Light 2                                       | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Far Cry 5                                           | :large_blue_circle:     | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| FINAL FANTASY I-VI Pixel Remaster                   | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Ghost of Tsushima                                   | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Goat Simulator 3                                    | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Grand Theft Auto V                                  | :white_check_mark:      | :white_check_mark:                  | :large_blue_circle:      | :white_circle:                     |
-| GreedFall                                           | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Injustice: Gods Among Us: Ultimate Edition          | :white_circle:          | :white_circle:                      | :black_circle:           | :white_check_mark:                 |
-| JoJo's Bizarre Adventure: All-Star Battle R         | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Jump Force                                          | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Kingdom Come: Deliverance                           | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Kingdom Hearts III                                  | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| L.A. Noire                                          | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| LEGO Marvel Super Heroes                            | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Like a Dragon: Ishin                                | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| LUNAR Remastered Collection                         | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Mafia III                                           | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Metal Gear Solid V: Ground Zeroes                   | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_check_mark:                 |
-| Metal Gear Solid V: The Definitive Experience       | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_check_mark:                 |
-| Metal Gear Solid V: The Phantom Pain                | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_check_mark:                 |
-| Middle-Earth: Shadow of Mordor                      | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Middle-Earth: Shadow of War                         | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Minecraft: Legacy Edition                           | :white_circle:          | :white_circle:                      | :black_circle:           | :white_check_mark:                 |
-| Monster Hunter Rise                                 | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Monster Hunter World: Iceborne                      | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Nioh 2                                              | :large_blue_circle:     | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| No Man's Sky                                        | :large_blue_circle:     | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Payday 2: Crimewave Edition                         | :large_blue_circle:     | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Prince of Persia: The Lost Crown                    | :large_blue_circle:     | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Raspberry Cube                                      | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Red Dead Redemption 2                               | :white_check_mark:      | :white_check_mark:                  | :large_blue_circle:      | :white_circle:                     |
-| Resident Evil 2 Remake                              | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Resident Evil 3 Remake                              | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Resident Evil 4 Remake                              | :white_check_mark:      | :black_circle:                      | :black_circle:           | :white_circle:                     |
-| Resident Evil 5                                     | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Resident Evil 6                                     | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Resident Evil 7: Biohazard                          | :white_check_mark:      | :black_circle:                      | :black_circle:           | :white_circle:                     |
-| Resident Evil: Resistance                           | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Resident Evil: Revelations 2                        | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_check_mark:                 |
-| Resident Evil Village                               | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Samurai Warriors 4                                  | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Samurai Warriors 4 Empires                          | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Samurai Warriors 4-II                               | :large_blue_circle:     | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Samurai Warriors: Spirit of Sanada                  | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Shantae and the Pirate's Curse                      | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Shin Megami Tensei 5                                | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| STAR OCEAN - THE LAST HOPE - 4K & Full HD Remaster  | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Stardew Valley                                      | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Strider                                             | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Sword Art Online: Fatal Bullet                      | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Tales of Berseria                                   | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Tales of Symphonia Remastered                       | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Terraria                                            | :large_blue_circle:     | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| The Evil Within                                     | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| The Last of Us                                      | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| The Last of Us Part II                              | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| The Legend of Heroes: Trails beyond the Horizon     | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| The Legend of Heroes: Trails from Zero              | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| The Legend of Heroes: Trails of Cold Steel IV       | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| The Legend of Heroes: Trails through Daybreak       | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| The Legend of Heroes: Trails through Daybreak II    | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| The Legend of Heroes: Trails to Azure               | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Tiny Tina's Wonderlands                             | :white_check_mark:      | :white_check_mark:                  | :black_circle:           | :white_circle:                     |
-| Tomb Raider VI: Angel of Darkness                   | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Uncharted 2: Remastered                             | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Uncharted 3: Remastered                             | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Uncharted 4                                         | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Uncharted: The Lost Legacy                          | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Uncharted: The Nathan Drake Collection              | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| WWE 2K25                                            | :white_check_mark:      | :white_circle:                      | :black_circle:           | :white_circle:                     |
-| Xenoverse 2                                         | :white_check_mark:      | :large_blue_circle:                 | :black_circle:           | :white_check_mark:                 |
+| Game                                                     | Second layer        | Console -> PC conversion and vice versa | Quick cheats        | Extra re-region support |
+| -------------------------------------------------------- | ------------------- | --------------------------------------- | ------------------- | ----------------------- |
+| Alien: Isolation (PS4)                                   | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Balatro (PS4)                                            | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Borderlands 3 (PS4)                                      | :white_check_mark:  | :white_check_mark:                      | :black_circle:      | :white_circle:          |
+| Call of Duty: Black Ops (PS4)                            | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Call of Duty: Black Ops II (PS4)                         | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Castle Crashers Remastered (PS4)                         | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Crisis Core: Final Fantasy VII (PS4)                     | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Dark Souls: Remastered (PS4)                             | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_check_mark:      |
+| DC Universe Online (PS4)                                 | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Dead Island 1 (PS4)                                      | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Dead Island 2 (PS4)                                      | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Dead or Alive 5: Last Round (PS4)                        | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Dead or Alive 6 (PS4)                                    | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Dead Rising (PS4)                                        | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Death Stranding (PS4)                                    | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Diablo III (PS4)                                         | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Digimon World: Next Order (PS4)                          | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Dying Light 1 (PS4)                                      | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Dying Light 2 (PS4)                                      | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Far Cry 5 (PS4)                                          | :large_blue_circle: | :white_circle:                          | :black_circle:      | :white_circle:          |
+| FINAL FANTASY I-VI Pixel Remaster (PS4)                  | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Ghost of Tsushima (PS4)                                  | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Goat Simulator 3 (PS4)                                   | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Grand Theft Auto V (PS4)                                 | :white_check_mark:  | :white_check_mark:                      | :large_blue_circle: | :white_circle:          |
+| GreedFall (PS4)                                          | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Injustice: Gods Among Us: Ultimate Edition (PS4)         | :white_circle:      | :white_circle:                          | :black_circle:      | :white_check_mark:      |
+| JoJo's Bizarre Adventure: All-Star Battle R (PS4)        | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Jump Force (PS4)                                         | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Kingdom Come: Deliverance (PS4)                          | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Kingdom Hearts III (PS4)                                 | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| L.A. Noire (PS4)                                         | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| LEGO Marvel Super Heroes (PS4)                           | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Like a Dragon: Ishin (PS4)                               | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| LUNAR Remastered Collection (PS4)                        | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Mafia III (PS4)                                          | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Metal Gear Solid V: Ground Zeroes (PS4)                  | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_check_mark:      |
+| Metal Gear Solid V: The Definitive Experience (PS4)      | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_check_mark:      |
+| Metal Gear Solid V: The Phantom Pain (PS4)               | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_check_mark:      |
+| Middle-Earth: Shadow of Mordor (PS4)                     | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Middle-Earth: Shadow of War (PS4)                        | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Minecraft: Legacy Edition (PS4)                          | :white_circle:      | :white_circle:                          | :black_circle:      | :white_check_mark:      |
+| Monster Hunter Rise (PS4)                                | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Monster Hunter World: Iceborne (PS4)                     | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Nioh 2 (PS4)                                             | :large_blue_circle: | :white_circle:                          | :black_circle:      | :white_circle:          |
+| No Man's Sky (PS4)                                       | :large_blue_circle: | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Payday 2: Crimewave Edition (PS4)                        | :large_blue_circle: | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Prince of Persia: The Lost Crown (PS4)                   | :large_blue_circle: | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Raspberry Cube (PS4)                                     | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Red Dead Redemption 2 (PS4)                              | :white_check_mark:  | :white_check_mark:                      | :large_blue_circle: | :white_circle:          |
+| Resident Evil 2 Remake (PS4)                             | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Resident Evil 3 Remake (PS4)                             | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Resident Evil 4 Remake (PS4)                             | :white_check_mark:  | :black_circle:                          | :black_circle:      | :white_circle:          |
+| Resident Evil 5 (PS4)                                    | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Resident Evil 6 (PS4)                                    | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Resident Evil 7: Biohazard (PS4)                         | :white_check_mark:  | :black_circle:                          | :black_circle:      | :white_circle:          |
+| Resident Evil: Resistance (PS4)                          | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Resident Evil: Revelations 2 (PS4)                       | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_check_mark:      |
+| Resident Evil Village (PS4)                              | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Samurai Warriors 4 (PS4)                                 | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Samurai Warriors 4 Empires (PS4)                         | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Samurai Warriors 4-II (PS4)                              | :large_blue_circle: | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Samurai Warriors: Spirit of Sanada (PS4)                 | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Shantae and the Pirate's Curse (PS4)                     | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Shin Megami Tensei 5 (PS4)                               | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| STAR OCEAN - THE LAST HOPE - 4K & Full HD Remaster (PS4) | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Stardew Valley (PS4)                                     | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Strider (PS4)                                            | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Sword Art Online: Fatal Bullet (PS4)                     | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Tales of Berseria (PS4)                                  | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Tales of Symphonia Remastered (PS4)                      | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Terraria (PS4)                                           | :large_blue_circle: | :white_circle:                          | :black_circle:      | :white_circle:          |
+| The Evil Within (PS4)                                    | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| The Last of Us (PS4)                                     | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| The Last of Us Part II (PS4)                             | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| The Legend of Heroes: Trails beyond the Horizon (PS4)    | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| The Legend of Heroes: Trails from Zero (PS4)             | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| The Legend of Heroes: Trails of Cold Steel IV (PS4)      | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| The Legend of Heroes: Trails through Daybreak (PS4)      | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| The Legend of Heroes: Trails through Daybreak II (PS4)   | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| The Legend of Heroes: Trails to Azure (PS4)              | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Tiny Tina's Wonderlands (PS4)                            | :white_check_mark:  | :white_check_mark:                      | :black_circle:      | :white_circle:          |
+| Tomb Raider VI: Angel of Darkness (PS4)                  | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Uncharted 2: Remastered (PS4)                            | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Uncharted 3: Remastered (PS4)                            | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Uncharted 4 (PS4)                                        | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Uncharted: The Lost Legacy (PS4)                         | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Uncharted: The Nathan Drake Collection (PS4)             | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| WWE 2K25 (PS4)                                           | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Xenoverse 2 (PS4)                                        | :white_check_mark:  | :large_blue_circle:                     | :black_circle:      | :white_check_mark:      |
 
 > [!NOTE]
 > Resigning and re-regioning will mostly work with all games.
@@ -127,16 +127,16 @@ That is, if you want to make modifications to the savegame without corrupting it
 :white_check_mark:: Assumed to be fully implemented.  
 
 :large_blue_circle:: Partially implemented:  
-Far Cry 5: Any compressed image data will not be decompressed.  
-Grand Theft Auto V: Only money quick cheat is implemented.  
-Nioh 2: Checksum fix is for version 01.27 only.  
-No Man's Sky: Only `savedata.hg` is implemented.  
-Payday 2: Crimewave Edition: Only latest save version is supported.
-Prince of Persia: The Lost Crown: Only `PopSaveGameSlot*.AlkSave` is implemented.  
-Red Dead Redemption 2: Only money quick cheat is implemented.  
-Samurai Warriors 4-II: Only latest save version is supported.
-Terraria: Only `.plr` and some `.wld` are implemented.  
-Xenoverse 2: The conversion will only make the savegame work on the PC save editor.  
+**Far Cry 5 (PS4)**: Any compressed image data will not be decompressed.  
+**Grand Theft Auto V (PS4)**: Only money quick cheat is implemented.  
+**Nioh 2 (PS4)**: Checksum fix is for version 01.27 only.  
+**No Man's Sky (PS4)**: Only `savedata.hg` is implemented.  
+**Payday 2: Crimewave Edition (PS4)**: Only latest save version is supported.  
+**Prince of Persia: The Lost Crown (PS4)**: Only `PopSaveGameSlot*.AlkSave` is implemented.  
+**Red Dead Redemption 2 (PS4)**: Only money quick cheat is implemented.  
+**Samurai Warriors 4-II (PS4)**: Only latest save version is supported.  
+**Terraria (PS4)**: Only `.plr` and some `.wld` are implemented.  
+**Xenoverse 2 (PS4)**: The conversion will only make the savegame work on the PC save editor.  
 
 :white_circle:: Assumed to not need an implementation, may or may not work.  
 
@@ -148,7 +148,7 @@ Xenoverse 2: The conversion will only make the savegame work on the PC save edit
 ## Usage
 [USAGE.md](docs/USAGE.md)
 
-## No jailbroken PS4?
+## No jailbroken console?
 * Join my [Discord](https://discord.gg/fHfmjaCXtb) where the bot is hosted, free to use and often hosted.
 
 ## Acknowledgements

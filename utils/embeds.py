@@ -13,6 +13,9 @@ class Embed_t(Enum):
     QR_FOOTER1 = "Reply with the number of your desired game, or reply with 'EXIT' to quit."
     QR_FOOTER2 = "Reply with the number of your desired save, or reply with 'BACK' to go to the game menu."
 
+UPLOAD_MSG = "Please reply (with ping on reply) with at least one encrypted savefile. Or reply with 'EXIT' to cancel command."
+UPLOAD_1_MSG = "Please reply (with ping on reply) with one encrypted savefile. Or reply with 'EXIT' to cancel command."
+
 embUtimeout = discord.Embed(
     title="Upload alert: Error",
     description="Time's up! You didn't reply with any files.",
@@ -28,43 +31,43 @@ embhttp = discord.Embed(
 embhttp.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embEncrypted1 = discord.Embed(
-    title="Resigning process: Encrypted",
-    description="Please reply with at least two encrypted savefiles that you want to upload (.bin and non bin). Or reply with 'EXIT' to cancel command.",
+    title="Resign: Upload saves",
+    description=UPLOAD_MSG,
     colour=Color.DEFAULT.value
 )
 embEncrypted1.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embDecrypt1 = discord.Embed(
-    title="Decrypt Process",
-    description="Please reply with at least two encrypted savefiles that you want to upload (.bin and non bin). Or reply with 'EXIT' to cancel command.",
+    title="Decrypt: Upload saves",
+    description=UPLOAD_MSG,
     colour=Color.DEFAULT.value
 )
 embDecrypt1.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 emb14 = discord.Embed(
-    title="Resigning process: Decrypted",
-    description="Please reply with at least two encrypted savefiles that you want to upload (.bin and non bin). Or reply with 'EXIT' to cancel command.",
+    title="Encrypt: Upload saves",
+    description=UPLOAD_MSG,
     colour=Color.DEFAULT.value
 )
 emb14.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 emb20 = discord.Embed(
-    title="Re-region process: Upload encrypted files from the FOREIGN region",
-    description="Please reply with at least two encrypted savefiles that you want to upload (.bin and non bin). Or reply with 'EXIT' to cancel command.",
+    title="Re-region: Upload encrypted save from the FOREIGN region",
+    description=UPLOAD_MSG,
     colour=Color.DEFAULT.value
 )
 emb20.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 emb21 = discord.Embed(
-    title="Re-region process: Upload encrypted files from YOUR region",
-    description="Please reply with two encrypted savefiles that you want to upload (.bin and non bin). Or reply with 'EXIT' to cancel command.",
+    title="Re-region: Upload encrypted saves from YOUR region",
+    description=UPLOAD_1_MSG,
     colour=Color.DEFAULT.value
 )
 emb21.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embpng = discord.Embed(
-    title="PNG Process",
-    description="Please reply with at least two encrypted savefiles that you want to upload (.bin and non bin). Or reply with 'EXIT' to cancel command.",
+    title="Change picture: Upload saves",
+    description=UPLOAD_MSG,
     colour=Color.DEFAULT.value
 )
 embpng.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
@@ -99,7 +102,7 @@ embinit.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embTitleChange = discord.Embed(
     title="Change title: Upload",
-    description="Please reply with at least two encrypted savefiles that you want to upload (.bin and non bin). Or reply with 'EXIT' to cancel command.",
+    description=UPLOAD_MSG,
     colour=Color.DEFAULT.value
 )
 embTitleChange.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
@@ -195,28 +198,28 @@ gd_maintenance_emb = discord.Embed(
 gd_maintenance_emb.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embpng1 = discord.Embed(
-    title="PNG process: Initializng",
+    title="Change picture: Initializng",
     description="Your save (**{savename}**) is being mounted, (save {j}/{savecount}, batch {i}/{batches}), please wait...\nReply with 'EXIT' to cancel.",
     colour=Color.DEFAULT.value
 )
 embpng1.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embpng2 = discord.Embed(
-    title="PNG process: Initializng",
+    title="Change picture: Initializng",
     description="Your save (**{savename}**) has mounted, (save {j}/{savecount}, batch {i}/{batches}), please wait...\nReply with 'EXIT' to cancel.",
     colour=Color.DEFAULT.value
 )
 embpng2.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embpngs = discord.Embed(
-    title="PNG process: Successful",
+    title="Change picture: Successful",
     description="Altered the save png and resigned **{savename}** (save {j}/{savecount}, batch {i}/{batches}).",
     colour=Color.DEFAULT.value
 )
 embpngs.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embPdone = discord.Embed(
-    title="PNG process: Successful",
+    title="Change picture: Successful",
     description=(
         "Altered the save png of **{printed}** and resigned to **{id}** (batch {i}/{batches}).\n"
         "Uploading file...\n"
@@ -227,21 +230,21 @@ embPdone = discord.Embed(
 embPdone.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embTitleChange1 = discord.Embed(
-    title="Title altering process: Initializng",
+    title="Change title: Initializng",
     description="Processing {savename} (save {j}/{savecount}, batch {i}/{batches}), please wait...\nReply with 'EXIT' to attempt cancelling.",
     colour=Color.DEFAULT.value
 )
 embTitleChange1.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embTitleSuccess = discord.Embed(
-    title="Title altering process: Successful",
+    title="Change title: Successful",
     description="Altered the save titles of **{savename}** (save {j}/{savecount}, batch {i}/{batches}).",
     colour=Color.DEFAULT.value
 )
 embTitleSuccess.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embTdone = discord.Embed(
-    title="Title altering process: Successful",
+    title="Change title: Successful",
     description=(
         "Altered the save titles of **{printed}**, and resigned to **{id}** (batch {i}/{batches}).\n"
         "Uploading file...\n"
@@ -252,7 +255,7 @@ embTdone = discord.Embed(
 embTdone.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 emb_conv_upl = discord.Embed(
-    title="Conversion process: {game}",
+    title="Convert {game}: Upload",
     description="Please reply with atleast 1 savefile. Or reply with 'EXIT' to cancel command.",
     colour=Color.DEFAULT.value
     )
@@ -324,7 +327,7 @@ embc = discord.Embed(
 embc.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embCRdone = discord.Embed(
-    title="Creation process: Successful",
+    title="Createsave: Successful",
     description=(
         "**{savename}** created & resigned to **{id}**.\n"
         "Uploading file...\n"
@@ -335,28 +338,28 @@ embCRdone = discord.Embed(
 embCRdone.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 emb11 = discord.Embed(
-    title="Decryption process: Initializing",
+    title="Decrypt: Initializing",
     description="Mounting {savename} (save {j}/{savecount}, batch {i}/{batches}), please wait...\nReply with 'EXIT' to cancel.",
     colour=Color.DEFAULT.value
 )
 emb11.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 emb_dl = discord.Embed(
-    title="Decryption process: Downloading",
+    title="Decrypt: Downloading",
     description="{savename} mounted (save {j}/{savecount}, batch {i}/{batches}), downloading decrypted savefile...\nReply with 'EXIT' to cancel.",
     colour=Color.DEFAULT.value
 )
 emb_dl.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 emb13 = discord.Embed(
-    title="Decryption process: Successful",
+    title="Decrypt: Successful",
     description="Downloaded the decrypted save of **{savename}** (save {j}/{savecount}, batch {i}/{batches}).",
     colour=Color.DEFAULT.value
 )
 emb13.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embDdone = discord.Embed(
-    title="Decryption process: Successful",
+    title="Decrypt: Successful",
     description=(
         "**{printed}** has been decrypted (batch {i}/{batches}).\n"
         "Uploading file...\n"
@@ -367,21 +370,21 @@ embDdone = discord.Embed(
 embDdone.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embmo = discord.Embed(
-    title="Encryption process: Initializing",
+    title="Encrypt: Initializing",
     description="Mounting **{savename}**, (save {j}/{savecount}, batch {i}/{batches}), please wait...\nReply with 'EXIT' to cancel.",
     colour=Color.DEFAULT.value
 )
 embmo.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embmidComplete = discord.Embed(
-    title="Encryption Processs: Successful",
+    title="Encrypt: Successful",
     description="Encrypted **{dec_print}** into **{savename}** for **{id}** (save {j}/{savecount}, batch {i}/{batches}).",
     colour=Color.DEFAULT.value
 )
 embmidComplete.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embencComplete = discord.Embed(
-    title="Encryption process: Successful",
+    title="Encrypt: Successful",
     description=(
         "Encrypted files into **{printed}** for **{id}** (batch {i}/{batches}).\n"
         "Uploading file...\n"
@@ -402,6 +405,7 @@ embpingsuccess = discord.Embed(
     title=(
         "FTP: **{ftp_result}**\n"
         "CECIE: **{socket_result}**\n"
+        "PLATFORM: **{platform}**\n"
         "Active instances: **{instances_len}**/**{maximum_instances}**\n"
         "Latency: **{latency: .2f}** ms"
     ),
@@ -412,6 +416,7 @@ embpingfail = discord.Embed(
     title=(
         "FTP: **{ftp_result}**\n"
         "CECIE: **{socket_result}**\n"
+        "PLATFORM: **{platform}**\n"
         "Active instances: **{instances_len}**/**{maximum_instances}**\n"
         "Latency: **{latency: .2f}** ms"
     ),
@@ -422,21 +427,21 @@ embExit = discord.Embed(title="Exited.", colour=Color.DEFAULT.value)
 embExit.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embresb = discord.Embed(
-    title="Resigning process: Encrypted",
+    title="Quick resign: Initializing",
     description="Your save (**{savename}**) is being resigned ({i}/{savecount}), please wait...\nReply with 'EXIT' to cancel.",
     colour=Color.DEFAULT.value
 )
 embresb.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embresbs = discord.Embed(
-    title="Resigning process (Encrypted): Successful",
+    title="Quick resign: Successful",
     description="**{savename}** resigned to **{id}** ({i}/{savecount}).",
     colour=Color.DEFAULT.value
 )
 embresbs.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embRdone = discord.Embed(
-    title="Resigning process (Encrypted): Successful",
+    title="Quick resign: Successful",
     description=(
         "**{printed}** resigned to **{id}**.\n"
         "Uploading file...\n"
@@ -479,28 +484,28 @@ embchLoading = discord.Embed(
 embchLoading.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embkstone1 = discord.Embed(
-    title="Obtain process: Keystone",
+    title="Re-region: Keystone",
     description="Obtaining keystone from file: **{savename}**, please wait...\nReply with 'EXIT' to cancel.",
     colour=Color.DEFAULT.value
 )
 embkstone1.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embkstone2 = discord.Embed(
-    title="Obtain process: Keystone",
+    title="Re-region: Keystone",
     description="Keystone from **{target_titleid}** obtained.",
     colour=Color.DEFAULT.value
 )
 embkstone2.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embrrp = discord.Embed(
-    title="Re-regioning process: Encrypted",
+    title="Re-region: Initializing",
     description="Your save (**{savename}**) is being re-regioned & resigned, (save {j}/{savecount}, batch {i}/{batches}), please wait...\nReply with 'EXIT' to cancel.",
     colour=Color.DEFAULT.value
 )
 embrrp.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embrrps = discord.Embed(
-    title="Re-regioning (Encrypted): Successful",
+    title="Re-region: Successful",
     description="**{savename}** re-regioned & resigned to **{id}** (**{target_titleid}**), (save {j}/{savecount}, batch {i}/{batches}).",
     colour=Color.DEFAULT.value
 )
@@ -518,21 +523,21 @@ embrrdone = discord.Embed(
 embrrdone.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embres = discord.Embed(
-    title="Resigning process: Encrypted",
+    title="Resign: Initializing",
     description="Your save (**{savename}**) is being resigned, (save {j}/{savecount}, batch {i}/{batches}), please wait...\nReply with 'EXIT' to cancel.",
     colour=Color.DEFAULT.value
 )
 embres.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embress = discord.Embed(
-    title="Resigning process (Encrypted): Successful",
+    title="Resign: Successful",
     description="**{savename}** resigned to **{id}** (save {j}/{savecount}, batch {i}/{batches}).",
     colour=Color.DEFAULT.value
 )
 embress.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embRbdone = discord.Embed(
-    title="Resigning process (Encrypted): Successful",
+    title="Resign: Successful",
     description=(
         "**{printed}** resigned to **{id}** (batch {i}/{batches}).\n"
         "Uploading file...\n"
@@ -626,13 +631,6 @@ embe = discord.Embed(
 )
 embe.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
-embuplSuccess1 = discord.Embed(
-    title="Upload alert: Successful",
-    description="File '{filename}' has been successfully uploaded and saved.",
-    colour=Color.DEFAULT.value
-)
-embuplSuccess1.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
-
 embencupl = discord.Embed(
     title="Current save: {savename}",
     description="Please reply with a decrypted savefile that you want to upload, MUST be equivalent to {filename} (can be any name). Or reply with 'EXIT' to cancel command.",
@@ -719,7 +717,7 @@ embc_bulk = discord.Embed(
 embc_bulk.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 embCRdone_bulk = discord.Embed(
-    title="Creation process: Successful",
+    title="Quick createsave: Successful",
     description=(
         "**{printed}** resigned to **{id}** (batch {i}/{batches}).\n"
         "Uploading file...\n"

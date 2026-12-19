@@ -11,7 +11,8 @@ from utils.workspace import WorkspaceOpt, startup, check_version
 from utils.helpers import ThreadButton
 from utils.conversions import round_half_up
 
-import utils.embeds_assert as _
+import utils.embeds_assert as embeds_assert
+_ = embeds_assert
 
 workspace_opt = WorkspaceOpt()
 

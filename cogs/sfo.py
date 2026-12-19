@@ -5,7 +5,7 @@ from discord import Option
 from discord.ext import commands
 from utils.workspace import make_workspace
 from utils.helpers import error_handling
-from utils.constants import logger, SYS_FILE_MAX, BASE_ERROR_MSG, SAVEBLOCKS_MAX, SAVEBLOCKS_MIN, COMMAND_COOLDOWN, EMBED_FIELD_VALUE_LIMIT
+from utils.constants import logger, SYS_FILE_MAX, BASE_ERROR_MSG, COMMAND_COOLDOWN, EMBED_FIELD_VALUE_LIMIT
 from utils.embeds import loadSFO_emb, finished_emb, paramEmb
 from utils.orbis import is_valid_savedirname, check_titleid, checkid
 from utils.orbis_sfo import SFOContext
@@ -95,18 +95,21 @@ class SFO(commands.Cog):
               self,
               ctx: discord.ApplicationContext,
               sfo: discord.Attachment,
-              account_id: Option(str, description="uint64 (hexadecimal)", default="", max_length=2 + 16),
-              attribute: Option(int, description="uint32", default="", min_value=0, max_value=0xFF_FF_FF_FF),
-              category: Option(str, description="utf-8", default=""),
-              detail: Option(str, description="utf-8", default=""),
-              format: Option(str, description="utf-8", default=""),
-              maintitle: Option(str, description="utf-8", default=""),
-              params: Option(str, description="byte string (hexadecimal)", default=""),
-              savedata_blocks: Option(int, description="uint64", default="", min_value=SAVEBLOCKS_MIN, max_value=SAVEBLOCKS_MAX),
-              savedata_directory: Option(str, description="utf-8", default=""),
-              savedata_list_param: Option(int, description="uint32", default="", min_value=0, max_value=0xFF_FF_FF_FF),
-              subtitle: Option(str, description="utf-8", default=""),
-              title_id: Option(str, description="utf-8", default="")
+              account_id: Option(str, description="uint64 (hexadecimal)", default=None, max_length=2 + 16),
+              attribute: Option(int, description="uint32", default=None, min_value=0, max_value=0xFF_FF_FF_FF),
+              category: Option(str, description="utf-8", default=None),
+              detail: Option(str, description="utf-8", default=None),
+              format: Option(str, description="utf-8", default=None),
+              lineage_id: Option(str, description="byte string (hexadecimal) (PS5 only)", default=None),
+              maintitle: Option(str, description="utf-8", default=None),
+              params: Option(str, description="byte string (hexadecimal)", default=None),
+              savedata_blocks: Option(int, description="uint64", default=None, min_value=0), # assumed to not be able to go higher than u64 max
+              savedata_directory: Option(str, description="utf-8", default=None),
+              savedata_list_param: Option(int, description="uint32", default=None, min_value=0, max_value=0xFF_FF_FF_FF),
+              savedata_revision: Option(str, description="byte string (hexadecimal) (PS5 only)", default=None),
+              subtitle: Option(str, description="utf-8", default=None),
+              system_blocks: Option(int, description="uint64 (PS5 only)", default=None, min_value=0), # assumed to not be able to go higher than u64 max
+              title_id: Option(str, description="utf-8", default=None)
             ) -> None:
 
         parameters = {
@@ -115,14 +118,18 @@ class SFO(commands.Cog):
             "CATEGORY": category,
             "DETAIL": detail,
             "FORMAT": format,
+            "LINEAGE_ID": lineage_id,
             "MAINTITLE": maintitle,
             "PARAMS": params,
             "SAVEDATA_BLOCKS": savedata_blocks,
             "SAVEDATA_DIRECTORY": savedata_directory,
             "SAVEDATA_LIST_PARAM": savedata_list_param,
+            "SAVEDATA_REVISION": savedata_revision,
             "SUBTITLE": subtitle,
+            "SYSTEM_BLOCKS": system_blocks,
             "TITLE_ID": title_id
         }
+
         workspace_folders = []
         try: await make_workspace(ctx, workspace_folders, ctx.channel_id, skip_gd_check=True)
         except (WorkspaceError, discord.HTTPException): return
@@ -167,9 +174,10 @@ class SFO(commands.Cog):
             sfo_ctx = SFOEditor(sfo_data)
             sfo_ctx.editor_read()
             for key, val in parameters.items():
-                if not val:
+                if val is None:
                     continue
-                sfo_ctx.patch_parameter(key, val)
+                if sfo_ctx.parameter_exists(key):
+                    sfo_ctx.patch_parameter(key, val)
             sfo_ctx.editor_write()
 
             await ctx.edit(embed=finished_emb)

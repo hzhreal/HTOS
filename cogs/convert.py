@@ -22,6 +22,7 @@ from utils.helpers import (
     error_handling, TimeoutHelper, DiscordContext, UploadOpt, UploadGoogleDriveChoice,
     upload2, send_final, embed_construct, embed_edit
 )
+from utils.orbis import save_get_name
 from utils.extras import completed_print
 from utils.exceptions import FileError, WorkspaceError, TaskCancelledError
 from utils.instance_lock import INSTANCE_LOCK_global
@@ -30,7 +31,7 @@ class Convert(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
 
-    @discord.slash_command(description="Convert a ps4 savefile to pc or vice versa on supported games that needs converting.")
+    @discord.slash_command(description="Convert a console savefile to PC or vice versa on supported games that needs converting.")
     @commands.cooldown(1, COMMAND_COOLDOWN, commands.BucketType.user)
     async def convert(
               self,
@@ -60,7 +61,7 @@ class Convert(commands.Cog):
             shared_gd_folderid = await gdapi.parse_sharedfolder_link(shared_gd_link)
             uploaded_file_paths = await upload2(
                 d_ctx, newUPLOAD_DECRYPTED,
-                max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=False, ignore_filename_check=False,
+                max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=False,
                 opt=opt
             )
         except HTTPError as e:
@@ -86,12 +87,13 @@ class Convert(commands.Cog):
         for entry in uploaded_file_paths:
             entry_count = len(entry)
             completed = []
-            dname = os.path.dirname(entry[0])
+            dname = os.path.dirname(save_get_name(entry[0]))
             out_path = dname
             rand_str = os.path.basename(dname)
 
             j = 1
             for savegame in entry:
+                savegame = save_get_name(savegame)
                 basename = os.path.basename(savegame)
 
                 emb = embed_construct(

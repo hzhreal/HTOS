@@ -36,7 +36,7 @@ class ProfileSelector:
             ui.button("Close", on_click=partial(self.on_close_dialog, (i_name, i_accid), dialog))
 
         self.update_column()
-    
+
     def update_column(self) -> None:
         self.list_container.clear()
 

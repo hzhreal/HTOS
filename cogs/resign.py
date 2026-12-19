@@ -57,7 +57,7 @@ class Resign(commands.Cog):
             d_ctx = DiscordContext(ctx, msg) # this is for passing into functions that need both
             uploaded_file_paths = await upload2(
                 d_ctx, newUPLOAD_ENCRYPTED,
-                max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=True, ignore_filename_check=False
+                max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=True
             )
         except HTTPError as e:
             err = gdapi.get_err_str_HTTPERROR(e)
@@ -92,14 +92,14 @@ class Resign(commands.Cog):
                 return
 
             j = 1
-            for savepath in batch.savenames:
-                savefile.path = savepath
+            for save in batch:
+                savefile.save = save
                 try:
                     await savefile.construct()
 
                     emb = embed_construct(
                         embres, description_kwargs=dict(
-                            savename=savefile.basename, j=j, savecount=batch.savecount, i=i, batches=batches
+                            savename=savefile.savename, j=j, savecount=batch.savecount, i=i, batches=batches
                         )
                     )
                     tasks = [
@@ -111,7 +111,7 @@ class Resign(commands.Cog):
                     await embed_edit(
                         msg, embress,
                         description_kwargs=dict(
-                            savename=savefile.basename, id=playstation_id or user_id, j=j, savecount=batch.savecount, i=i, batches=batches
+                            savename=savefile.savename, id=playstation_id or user_id, j=j, savecount=batch.savecount, i=i, batches=batches
                         ), ignore_exc=True
                     )
                     j += 1
@@ -122,7 +122,7 @@ class Resign(commands.Cog):
                     elif isinstance(e, OSError):
                         e = BASE_ERROR_MSG
                         status = "unexpected"
-                    await error_handling(msg, e, workspace_folders, batch.entry, mount_paths, C1ftp)
+                    await error_handling(msg, e, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                     if status == "expected":
                         logger.info(f"{e} - {ctx.user.name} - ({status})", exc_info=True)
                     else:
@@ -130,7 +130,7 @@ class Resign(commands.Cog):
                     await INSTANCE_LOCK_global.release(ctx.author.id)
                     return
                 except Exception as e:
-                    await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.entry, mount_paths, C1ftp)
+                    await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                     logger.exception(f"{e} - {ctx.user.name} - (unexpected)")
                     await INSTANCE_LOCK_global.release(ctx.author.id)
                     return
@@ -149,18 +149,18 @@ class Resign(commands.Cog):
             except (GDapiError, discord.HTTPException, TaskCancelledError, FileError, TimeoutError) as e:
                 if isinstance(e, discord.HTTPException):
                     e = BASE_ERROR_MSG
-                await error_handling(msg, e, workspace_folders, batch.entry, mount_paths, C1ftp)
+                await error_handling(msg, e, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                 logger.info(f"{e} - {ctx.user.name} - (expected)", exc_info=True)
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
             except Exception as e:
-                await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.entry, mount_paths, C1ftp)
+                await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
                 logger.exception(f"{e} - {ctx.user.name} - (unexpected)")
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
 
             await asyncio.sleep(1)
-            await cleanup(C1ftp, None, batch.entry, mount_paths)
+            await cleanup(C1ftp, None, batch.uploaded_files, mount_paths)
             i += 1
         await cleanup_simple(workspace_folders)
         await INSTANCE_LOCK_global.release(ctx.author.id)
