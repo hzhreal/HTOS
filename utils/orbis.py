@@ -435,9 +435,9 @@ async def validate_save(save: Save) -> None:
     ver = await validate_pfs(img)
     # only ver 1 saves should have a corresponding bin file
     if ver == 1 and not has_bin:
-        raise OrbisError(f"Save {os.path.basename(img)} is missing its corresponding bin file!")
+        raise OrbisError(f"Save \"{os.path.basename(img)}\" is missing its corresponding bin file!")
     elif ver > 1 and has_bin:
-        raise OrbisError(f"Save {os.path.basename(img)} does not need a corresponding bin file!")
+        raise OrbisError(f"Save \"{os.path.basename(img)}\" does not need a corresponding bin file!")
 
     if has_bin:
         await validate_sealedkey(sk)
@@ -452,7 +452,7 @@ async def validate_pfs(pfs_path: str) -> int:
         block_size = struct.unpack("<I", await pfs.read(4))[0]
 
     if magic != 0x01332A0B:
-        raise OrbisError(f"Save {name} is invalid!")
+        raise OrbisError(f"Save \"{name}\" is invalid!")
 
     VER_BS_MAP = {
         1: 0x8_000,
@@ -463,12 +463,12 @@ async def validate_pfs(pfs_path: str) -> int:
         2: CECIE_PS5
     }
     if (bs := VER_BS_MAP.get(version)) is None:
-        raise OrbisError(f"Save {name} has an invalid version!")
+        raise OrbisError(f"Save \"{name}\" has an invalid version!")
     else:
         if block_size != bs:
-            raise OrbisError(f"Save {name} has an unsupported block size!")
+            raise OrbisError(f"Save \"{name}\" has an unsupported block size!")
     if not VER_SUPPORTED_MAP[version]:
-        raise OrbisError(f"Save {name} is unsupported (PS5 saves are not supported)!")
+        raise OrbisError(f"Save \"{name}\" is unsupported (PS5 saves are not supported)!")
 
     return version
 
@@ -476,7 +476,7 @@ async def validate_sealedkey(key: str | bytes | bytearray) -> None:
     """Size is validated beforehand."""
 
     if isinstance(key, str):
-        err = f"Invalid sealed key: {os.path.basename(key)}!"
+        err = f"Invalid sealed key: \"{os.path.basename(key)}\"!"
         async with aiofiles.open(key, "rb") as sk:
             key = await sk.read()
     else:
