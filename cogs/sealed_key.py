@@ -2,7 +2,7 @@ import asyncio
 import discord
 from discord.ext import commands
 from io import BytesIO
-from network.socket_functions import C1socket
+from network.backends import C1socket
 from network.exceptions import SocketError
 from utils.workspace import make_workspace
 from utils.helpers import error_handling, embed_construct, embed_edit

@@ -21,7 +21,7 @@ from network.exceptions import FTPError
 from google_drive.exceptions import GDapiError
 from utils.constants import (
     UPLOAD_DECRYPTED, UPLOAD_ENCRYPTED, DOWNLOAD_DECRYPTED, PNG_PATH, KEYSTONE_PATH, NPSSO_global,
-    DOWNLOAD_ENCRYPTED, PARAM_PATH, STORED_SAVES_FOLDER, IP, PORT_FTP, MOUNT_LOCATION, PS_UPLOADDIR, MISC_TIMEOUT,
+    DOWNLOAD_ENCRYPTED, PARAM_PATH, STORED_SAVES_FOLDER, LOCAL_EXECUTOR, IP, PORT_FTP, MOUNT_LOCATION, PS_UPLOADDIR, MISC_TIMEOUT,
     DATABASENAME_THREADS, DATABASENAME_ACCIDS, DATABASENAME_BLACKLIST, BLACKLIST_MESSAGE, RANDOMSTRING_LENGTH, BASE_ERROR_MSG,
     logger, blacklist_logger, psnawp, verify_titleids
 )
@@ -84,21 +84,22 @@ def startup(opt: WorkspaceOpt, lite: bool = False):
                     print(f"Can not create essential folders, make sure they are created!\n{', '.join(FOLDERS)}")
                     sys.exit()
 
-    with FTP() as ftp:
-        try:
-            ftp.connect(IP, PORT_FTP, timeout=10)
-            ftp.login()
+    if not LOCAL_EXECUTOR:
+        with FTP() as ftp:
             try:
+                ftp.connect(IP, PORT_FTP, timeout=10)
+                ftp.login()
+                try:
+                    ftp.mkd(MOUNT_LOCATION)
+                    ftp.mkd(PS_UPLOADDIR)
+                except: pass
+                delete_folder_contents_ftp_BLOCKING(ftp, MOUNT_LOCATION)
+                delete_folder_contents_ftp_BLOCKING(ftp, PS_UPLOADDIR)
                 ftp.mkd(MOUNT_LOCATION)
                 ftp.mkd(PS_UPLOADDIR)
-            except: pass
-            delete_folder_contents_ftp_BLOCKING(ftp, MOUNT_LOCATION)
-            delete_folder_contents_ftp_BLOCKING(ftp, PS_UPLOADDIR)
-            ftp.mkd(MOUNT_LOCATION)
-            ftp.mkd(PS_UPLOADDIR)
-            ftp.quit()
-        except:
-            pass
+                ftp.quit()
+            except:
+                pass
 
     verify_titleids()
 

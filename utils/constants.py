@@ -66,11 +66,16 @@ else:
     blacklist_logger = logger
 
 # CONFIG
-IP = os.getenv("IP")
-PORT_FTP = int(os.getenv("FTP_PORT"))
-PORT_CECIE = int(os.getenv("CECIE_PORT"))
-MOUNT_LOCATION = os.getenv("MOUNT_PATH")
-PS_UPLOADDIR = os.getenv("UPLOAD_PATH")
+LOCAL_EXECUTOR = os.getenv("LOCAL_EXECUTOR", "").lower() in {"1", "true", "yes"}
+LOCAL_EXECUTOR_ROOT = os.getenv("LOCAL_EXECUTOR_ROOT", os.path.join("UserSaves", "local_executor"))
+LOCAL_EXECUTOR_TIMEOUT = int(os.getenv("LOCAL_EXECUTOR_TIMEOUT", "300"))
+PS4SAVE_RS = os.getenv("PS4SAVE_RS", "ps4save-rs")
+PS4SAVE_RS_CWD = os.getenv("PS4SAVE_RS_CWD")
+IP = os.getenv("IP") or ("127.0.0.1" if LOCAL_EXECUTOR else None)
+PORT_FTP = int(os.getenv("FTP_PORT") or "0") if LOCAL_EXECUTOR else int(os.getenv("FTP_PORT"))
+PORT_CECIE = int(os.getenv("CECIE_PORT") or "0") if LOCAL_EXECUTOR else int(os.getenv("CECIE_PORT"))
+MOUNT_LOCATION = os.getenv("MOUNT_PATH") or ("/data/htos/mount" if LOCAL_EXECUTOR else None)
+PS_UPLOADDIR = os.getenv("UPLOAD_PATH") or ("/data/htos/upload" if LOCAL_EXECUTOR else None)
 STORED_SAVES_FOLDER = os.getenv("STORED_SAVES_FOLDER_PATH")
 APP_PROFILES_PATH = "profiles.json"
 APP_SETTINGS_PATH = "settings.json"

@@ -6,8 +6,7 @@ import aiofiles.os
 from discord.ext import commands
 from discord import Option
 from aiogoogle import HTTPError
-from network.socket_functions import C1socket
-from network.ftp_functions import FTPps
+from network.backends import C1socket, FTPps
 from network.exceptions import SocketError, FTPError
 from google_drive.gd_functions import gdapi
 from google_drive.exceptions import GDapiError

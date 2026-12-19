@@ -4,7 +4,22 @@ If you only want to set up the app, then you only need to do the minimal part.
 If you want to set up the bot, then you need to do both.  
 
 ## Prerequisites
-* A jailbroken PS4 running at least GoldHEN v2.4b14.
+* A jailbroken PS4 running at least GoldHEN v2.4b14, or a configured `ps4save-rs` installation for local save processing.
+
+## Local executor
+The Discord bot and app can process core save jobs locally instead of connecting to a console. Install and configure `ps4save-rs`, then set these values in `.env`:
+
+```
+LOCAL_EXECUTOR=1
+PS4SAVE_RS=/path/to/ps4save-rs
+PS4SAVE_RS_CWD=/path/to/directory-containing-config.ini
+LOCAL_EXECUTOR_ROOT=UserSaves/local_executor
+LOCAL_EXECUTOR_TIMEOUT=300
+```
+
+`IP`, `FTP_PORT`, `CECIE_PORT`, `UPLOAD_PATH`, and `MOUNT_PATH` are optional in this mode. The virtual upload and mount paths default to `/data/htos/upload` and `/data/htos/mount` under `LOCAL_EXECUTOR_ROOT`. Keep the working directory and `ps4save-rs` configuration readable by the bot, and do not share `LOCAL_EXECUTOR_ROOT` between bot instances.
+
+Decrypt, encrypt, resign, re-region, create-save, and metadata edit operations use the local backend. Standalone sealed-key decryption still requires the console backend. Leave `LOCAL_EXECUTOR` unset to retain the original FTP/Cecie behavior.
 
 ## Minimal setup
 Start off by downloading and installing the [cecie](https://github.com/hzhreal/cecie.nim/releases/latest) package file on to your PS4.  
