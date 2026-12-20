@@ -23,7 +23,7 @@ class QuickCodes(TabBase):
             self.output_button = ui.button("Select output folder", on_click=self.on_output)
             self.out_label = ui.input(on_change=self.on_output_label, value=self.out_folder).props("clearable")
         self.codes_obj = ui.textarea(
-            "Enter quick codes", 
+            "Enter quick codes",
             placeholder="80010008 EA372703\n00140000 00000000\n180000E8 0000270F"
         ).props("rows=15 outlined clearable").classes("w-1/2")
         self.start_button = ui.button("Start", on_click=self.on_start)
@@ -36,18 +36,16 @@ class QuickCodes(TabBase):
         if not await self.validation():
             ui.notify("Invalid paths!")
             return
-        try:
-            qc = QC("", self.codes_obj.value)
-        except QuickCodesError as e:
-            ui.notify(e)
-            return
         self.disable_buttons()
+
+        codes = self.codes_obj.value
+        recursivity = self.settings.recursivity.value
 
         self.logger.clear()
         self.logger.info("Applying codes...")
 
         newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED, newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH = init_workspace()
-        workspace_folders = [newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED, 
+        workspace_folders = [newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED,
                             newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH]
         for folder in workspace_folders:
             try:
@@ -58,7 +56,7 @@ class QuickCodes(TabBase):
                 return
 
         try:
-            files = await prepare_files_input_folder(self.settings, self.in_folder, newUPLOAD_DECRYPTED)
+            files = await prepare_files_input_folder(self.in_folder, newUPLOAD_DECRYPTED, recursivity)
         except OSError:
             await cleanup_simple(workspace_folders)
             self.logger.exception("Unexpected error. Stopping...")
@@ -83,7 +81,8 @@ class QuickCodes(TabBase):
 
                 qc.filePath = savegame
                 try:
-                    await qc.apply_code()
+                    async with QC(savegame, codes) as qc:
+                        await qc.apply_code()
                 except QuickCodesError as e:
                     await cleanup_simple(workspace_folders)
                     self.logger.error(f"`{str(e)}` Stopping...")

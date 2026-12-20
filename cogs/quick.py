@@ -12,6 +12,7 @@ from network.exceptions import SocketError, FTPError
 from google_drive.gd_functions import gdapi
 from google_drive.exceptions import GDapiError
 from data.crypto.helpers import extra_import
+from data.crypto.exceptions import CryptoError
 from data.cheats.quickcodes import QuickCodes
 from data.cheats.exceptions import QuickCheatsError, QuickCodesError
 from utils.constants import (
@@ -28,14 +29,15 @@ from utils.embeds import (
 from utils.workspace import init_workspace, make_workspace, cleanup, cleanup_simple, list_stored_saves
 from utils.helpers import (
     DiscordContext, psusername, upload2, error_handling, TimeoutHelper, send_final,
-    run_qr_paginator, UploadGoogleDriveChoice, UploadOpt, ReturnTypes, task_handler,
+    run_qr_paginator, UploadGoogleDriveChoice, UploadOpt, task_handler,
     download_attachment, embed_construct, embed_edit
 )
 from utils.orbis import (
     SaveBatch, SaveFile,
-    sfo_ctx_create, sfo_ctx_write, sfo_ctx_patch_parameters, obtainCUSA,
+    sfo_ctx_create, sfo_ctx_write, sfo_ctx_patch_parameters,
+    sfo_ctx_get_format, sfo_format_has_bin, sfo_format_get_console, obtainCUSA,
     validate_savedirname, validate_savedirname_path,
-    fix_pfs_auth_code_info
+    fix_pfs_auth_code_info, save_get_name, save_change_dirname_many
 )
 from utils.exceptions import PSNIDError
 from utils.namespaces import Cheats
@@ -77,7 +79,7 @@ class Quick(commands.Cog):
             msg = await ctx.fetch_message(msg.id) # fetch for paginator.edit()
             d_ctx = DiscordContext(ctx, msg)
             stored_saves = await list_stored_saves()
-            res, savepaths = await run_qr_paginator(d_ctx, stored_saves)
+            saves = await run_qr_paginator(d_ctx, stored_saves)
         except (PSNIDError, WorkspaceError, TimeoutError, GDapiError) as e:
             await error_handling(msg, e, workspace_folders, None, None, None)
             logger.info(f"{e} - {ctx.user.name} - (expected)", exc_info=True)
@@ -89,7 +91,7 @@ class Quick(commands.Cog):
             await INSTANCE_LOCK_global.release(ctx.author.id)
             return
 
-        if res == ReturnTypes.EXIT:
+        if not saves:
             await embed_edit(msg, embExit, ignore_exc=True)
             await cleanup_simple(workspace_folders)
             await INSTANCE_LOCK_global.release(ctx.author.id)
@@ -99,24 +101,23 @@ class Quick(commands.Cog):
         batch = SaveBatch(C1ftp, C1socket, user_id, entry, mount_paths, newDOWNLOAD_ENCRYPTED)
         savefile = SaveFile("", batch)
 
+        saves_dst = save_change_dirname_many(saves, newUPLOAD_ENCRYPTED)
         try:
-            for path in savepaths:
-                target_path = os.path.join(newUPLOAD_ENCRYPTED, os.path.basename(path))
-                shutil.copyfile(path, target_path)
-                shutil.copyfile(path + ".bin", target_path + ".bin")
-                entry.append(target_path)
-                entry.append(target_path + ".bin")
+            for src, dst in zip(saves, saves_dst):
+                for s, d in zip(src, dst):
+                    shutil.copyfile(s, d)
+                entry.append(dst)
 
             await batch.construct()
 
             i = 1
-            for savepath in batch.savenames:
-                savefile.path = savepath
+            for save in batch:
+                savefile.save = save
                 await savefile.construct()
 
                 emb = embed_construct(
                     embresb, description_kwargs=dict(
-                        savename=savefile.basename, i=i, savecount=batch.savecount
+                        savename=savefile.savename, i=i, savecount=batch.savecount
                     )
                 )
                 tasks = [
@@ -128,7 +129,7 @@ class Quick(commands.Cog):
                 await embed_edit(
                     msg, embresbs,
                     description_kwargs=dict(
-                        savename=savefile.basename, id=playstation_id or user_id, i=i, savecount=batch.savecount
+                        savename=savefile.savename, id=playstation_id or user_id, i=i, savecount=batch.savecount
                     ), ignore_exc=True
                 )
                 i += 1
@@ -139,10 +140,10 @@ class Quick(commands.Cog):
             elif isinstance(e, OSError):
                 e = BASE_ERROR_MSG
                 status = "unexpected"
-            elif isinstance(e, OrbisError): 
-                logger.error(f"There are invalid save(s) in {savepaths}") # If OrbisError is raised you have stored an invalid save
+            elif isinstance(e, OrbisError):
+                logger.error(f"There are invalid save(s) in {saves}") # If OrbisError is raised you have stored an invalid save
 
-            await error_handling(msg, e, workspace_folders, batch.entry, mount_paths, C1ftp)
+            await error_handling(msg, e, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
             if status == "expected":
                 logger.info(f"{e} - {ctx.user.name} - ({status})", exc_info=True)
             else:
@@ -150,7 +151,7 @@ class Quick(commands.Cog):
             await INSTANCE_LOCK_global.release(ctx.author.id)
             return
         except Exception as e:
-            await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.entry, mount_paths, C1ftp)
+            await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
             logger.exception(f"{e} - {ctx.user.name} - (unexpected)")
             await INSTANCE_LOCK_global.release(ctx.author.id)
             return
@@ -169,17 +170,17 @@ class Quick(commands.Cog):
         except (GDapiError, discord.HTTPException, TaskCancelledError, FileError, TimeoutError) as e:
             if isinstance(e, discord.HTTPException):
                 e = BASE_ERROR_MSG
-            await error_handling(msg, e, workspace_folders, batch.entry, mount_paths, C1ftp)
+            await error_handling(msg, e, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
             logger.info(f"{e} - {ctx.user.name} - (expected)", exc_info=True)
             await INSTANCE_LOCK_global.release(ctx.author.id)
             return
         except Exception as e:
-            await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.entry, mount_paths, C1ftp)
+            await error_handling(msg, BASE_ERROR_MSG, workspace_folders, batch.uploaded_files, mount_paths, C1ftp)
             logger.exception(f"{e} - {ctx.user.name} - (unexpected)")
             await INSTANCE_LOCK_global.release(ctx.author.id)
             return
 
-        await cleanup(C1ftp, workspace_folders, batch.entry, mount_paths)
+        await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
         await INSTANCE_LOCK_global.release(ctx.author.id)
 
     @quick_group.command(description="Create a save using a provided folder uploaded as a ZIP file.")
@@ -214,32 +215,37 @@ class Quick(commands.Cog):
             opt = UploadOpt(UploadGoogleDriveChoice.STANDARD, True)
             uploaded_file_paths = await upload2(
                 d_ctx, newUPLOAD_ENCRYPTED,
-                max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=False, ignore_filename_check=False,
+                max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=False,
                 opt=opt
             )
 
             # populate sfo data
-            archives: list[tuple[str, str, str]] = [] # (path, title id, savename)
+            archives: list[tuple[str, str, str, str]] = [] # (path, format, title id, savename)
             for entry in uploaded_file_paths:
                 for archive in entry:
+                    archive = save_get_name(archive)
                     # grab and validate savename
                     sfo_path = await zip_unpack_sfo(archive, newPARAM_PATH)
                     sfo = await sfo_ctx_create(sfo_path)
+                    format = sfo_ctx_get_format(sfo)
+                    title_id = obtainCUSA(sfo)
                     savename = sfo.get_param_value("SAVEDATA_DIRECTORY")
                     validate_savedirname(savename)
-                    validate_savedirname_path(savename)
-                    title_id = obtainCUSA(sfo)
+                    if sfo_format_has_bin(format):
+                        validate_savedirname_path(savename + ".bin")
+                    else:
+                        validate_savedirname_path(savename)
                     archives.append(
-                        (archive, title_id, savename)
+                        (archive, format, title_id, savename)
                     )
 
             # divide into batches to deal with dupe output saves
             # for this to behave the same on case sensitive and case insensitive filesystems
             # make batch dupe check condition case-insensitive
             inp = archives
-            archive_batches: list[list[tuple[str, str, str]]] = []
-            cur_batch: list[tuple[str, str, str]] = []
-            next_batch: list[tuple[str, str, str]] = []
+            archive_batches: list[list[tuple[str, str, str, str]]] = []
+            cur_batch: list[tuple[str, str, str, str]] = []
+            next_batch: list[tuple[str, str, str, str]] = []
             cur_batch_map: set[tuple[str, str]] = set() # (title_id, savename.lower())
             i = 0
             while len(inp) != 0:
@@ -251,12 +257,12 @@ class Quick(commands.Cog):
                     cur_batch_map = set()
                     i = 0
                     continue
-                archive, title_id, savename = inp[i]
+                archive, format, title_id, savename = inp[i]
                 if (title_id, savename.lower()) in cur_batch_map:
-                    next_batch.append((archive, title_id, savename))
+                    next_batch.append((archive, format, title_id, savename))
                     i += 1
                     continue
-                cur_batch.append((archive, title_id, savename))
+                cur_batch.append((archive, format, title_id, savename))
                 cur_batch_map.add((title_id, savename.lower()))
                 i += 1
         except HTTPError as e:
@@ -285,11 +291,11 @@ class Quick(commands.Cog):
 
             savecount = len(batch)
             j = 1
-            for archive, title_id, savename in batch:
+            for archive, format, title_id, savename in batch:
                 savenames.append(savename)
                 try:
                     # unzip archive
-                    saveblocks = await zip_unpack(archive, newUPLOAD_DECRYPTED)
+                    saveblocks = await zip_unpack(archive, newUPLOAD_DECRYPTED, format)
 
                     # perform second layer checks
                     if not ignore_secondlayer_checks:
@@ -314,9 +320,11 @@ class Quick(commands.Cog):
                     mount_location_new = MOUNT_LOCATION + "/" + rand_str
                     location_to_scesys = mount_location_new + f"/{SCE_SYS_NAME}"
 
-                    task = [lambda: C1socket.socket_createsave(PS_UPLOADDIR, temp_savename, saveblocks)]
+                    uploaded_file_paths.append(temp_savename)
+                    if has_bin := sfo_format_has_bin(format):
+                        uploaded_file_paths.append(temp_savename + ".bin")
+                    task = [lambda: C1socket.socket_createsave(PS_UPLOADDIR, temp_savename, saveblocks, format)]
                     await task_handler(d_ctx, task, [])
-                    uploaded_file_paths.extend([temp_savename, f"{savename}_{rand_str}.bin"])
 
                     mount_paths.append(mount_location_new)
                     tasks = [
@@ -336,19 +344,18 @@ class Quick(commands.Cog):
                     await aiofiles.os.mkdir(newUPLOAD_DECRYPTED)
 
                     # make paths for save
-                    save_dirs = os.path.join(newDOWNLOAD_ENCRYPTED, "PS4", "SAVEDATA", user_id, title_id)
+                    save_dirs = os.path.join(newDOWNLOAD_ENCRYPTED, sfo_format_get_console(format), "SAVEDATA", user_id, title_id)
                     await aiofiles.os.makedirs(save_dirs, exist_ok=True)
 
                     # download save at real filename path
                     savepath = os.path.join(save_dirs, savename)
-                    tasks = [
-                        lambda: C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename, savepath),
-                        lambda: C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename + ".bin", savepath + ".bin")
-                    ]
+                    tasks = [lambda: C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename, savepath)]
+                    if has_bin:
+                        tasks.append(lambda: C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename + ".bin", savepath + ".bin"))
                     await task_handler(d_ctx, tasks, [])
                     await fix_pfs_auth_code_info(savepath)
                     j += 1
-                except (SocketError, FTPError, OSError, OrbisError, TaskCancelledError, FileError) as e:
+                except (SocketError, FTPError, OSError, OrbisError, TaskCancelledError, FileError, CryptoError) as e:
                     status = "expected"
                     if isinstance(e, OSError) and e.errno in CON_FAIL:
                         e = CON_FAIL_MSG
@@ -425,7 +432,11 @@ class Quick(commands.Cog):
             msg = await ctx.fetch_message(msg.id)
             d_ctx = DiscordContext(ctx, msg)
             shared_gd_folderid = await gdapi.parse_sharedfolder_link(shared_gd_link)
-            uploaded_file_paths = await upload2(d_ctx, newUPLOAD_DECRYPTED, max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=False, ignore_filename_check=False, opt=opt)
+            uploaded_file_paths = await upload2(
+                d_ctx, newUPLOAD_DECRYPTED,
+                max_files=MAX_FILES, sys_files=False, ps_save_pair_upload=False,
+                opt=opt
+            )
         except HTTPError as e:
             err = gdapi.get_err_str_HTTPERROR(e)
             await error_handling(msg, err, workspace_folders, None, None, None)
@@ -449,12 +460,13 @@ class Quick(commands.Cog):
         for entry in uploaded_file_paths:
             entry_count = len(entry)
             completed = []
-            dname = os.path.dirname(entry[0])
+            dname = os.path.dirname(save_get_name(entry[0]))
             out_path = dname
             rand_str = os.path.basename(dname)
 
             j = 1
             for savegame in entry:
+                savegame = save_get_name(savegame)
                 basename = os.path.basename(savegame)
 
                 await embed_edit(
@@ -522,15 +534,14 @@ class Quick(commands.Cog):
 
     @quick_group.command(description="Add cheats to your save.")
     @commands.cooldown(1, COMMAND_COOLDOWN, commands.BucketType.user)
-    async def cheats(self, ctx: discord.ApplicationContext, game: Option(str, choices=["GTA V", "RDR 2"]), savefile: discord.Attachment) -> None: # type: ignore
+    async def cheats(self, ctx: discord.ApplicationContext, game: Option(str, choices=["GTA V", "RDR 2"]), savefile: discord.Attachment) -> None:
         newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED, newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH = init_workspace()
         workspace_folders = [newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED,
                             newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH]
         try: await make_workspace(ctx, workspace_folders, ctx.channel_id, skip_gd_check=True)
         except (WorkspaceError, discord.HTTPException): return
 
-        emb = embchLoading.copy()
-        emb.description = emb.description.format(game=game)
+        emb = embed_construct(embchLoading, description_kwargs=dict(game=game))
         try:
             await ctx.respond(embed=emb)
             msg = await ctx.edit(embed=emb)

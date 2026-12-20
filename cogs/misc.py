@@ -5,7 +5,7 @@ from network.socket_functions import C1socket
 from network.ftp_functions import FTPps
 from network.exceptions import SocketError
 from utils.constants import (
-    IP, PORT_FTP, CON_FAIL, CON_FAIL_MSG, COMMAND_COOLDOWN, MISC_TIMEOUT,
+    IP, PORT_FTP, CON_FAIL, CON_FAIL_MSG, COMMAND_COOLDOWN, MISC_TIMEOUT, CECIE_PLATFORM,
     logger, bot,
     BASE_ERROR_MSG
 )
@@ -13,9 +13,9 @@ from utils.embeds import (
     embinit, loadkeyset_emb,
     keyset_emb, embpingsuccess, embpingfail
 )
-from utils.helpers import ThreadButton, error_handling
+from utils.helpers import ThreadButton, error_handling, embed_edit, embed_construct
 from utils.workspace import fetchall_threadid_db, delall_threadid_db, make_workspace
-from utils.orbis import keyset_to_max_fw
+from utils.orbis import keyset_to_max_fw, keyset_str
 from utils.instance_lock import INSTANCE_LOCK_global
 from utils.exceptions import WorkspaceError
 
@@ -43,10 +43,14 @@ class Misc(commands.Cog):
             async with asyncio.timeout(MISC_TIMEOUT):
                 keyset = await C1socket.socket_keyset()
             fw = keyset_to_max_fw(keyset)
+            keyset = keyset_str(keyset)
 
-            emb = keyset_emb.copy()
-            emb.description = emb.description.format(keyset=keyset, fw=fw)
-            await ctx.edit(embed=emb)
+            await embed_edit(
+                ctx, keyset_emb,
+                description_kwargs=dict(
+                    keyset=keyset, fw=fw
+                )
+            )
         except TimeoutError:
             await error_handling(ctx, "Timed out!", workspace_folders, None, None, None)
             logger.info(f"Timed out!")
@@ -99,15 +103,19 @@ class Misc(commands.Cog):
             logger.exception(f"PING: SOCKET (Cecie) could not connect: {e}")
 
         if result == 2:
-            emb = embpingsuccess.copy()
+            emb = embpingsuccess
         else:
-            emb = embpingfail.copy()
-        emb.title = emb.title.format(
-            ftp_result=ftp_result,
-            socket_result=socket_result,
-            instances_len=INSTANCE_LOCK_global.instances_len,
-            maximum_instances=INSTANCE_LOCK_global.maximum_instances,
-            latency=latency
+            emb = embpingfail
+        emb = embed_construct(
+            emb,
+            title_kwargs=dict(
+                ftp_result=ftp_result,
+                socket_result=socket_result,
+                platform=CECIE_PLATFORM,
+                instances_len=INSTANCE_LOCK_global.instances_len,
+                maximum_instances=INSTANCE_LOCK_global.maximum_instances,
+                latency=latency
+            )
         )
 
         try:

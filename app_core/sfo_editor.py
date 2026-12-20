@@ -5,7 +5,6 @@ from aiofiles.ospath import isfile
 
 from app_core.models import Logger
 from app_core.helpers import int_validation
-from utils.constants import SAVEBLOCKS_MIN, SAVEBLOCKS_MAX
 from utils.orbis import checkid
 from utils.orbis_sfo import SFOContext
 from utils.exceptions import OrbisError
@@ -41,10 +40,13 @@ class SFOEditor(SFOContext):
             self.format = ui.input(
                 "FORMAT (utf-8)"
             ).classes("w-64").props("clearable")
+            self.lineage_id = ui.input(
+                "LINEAGE_ID (byte string in hexadecimal) (PS5 only)"
+            ).classes("w-64").props("clearable")
+        with ui.row():
             self.maintitle = ui.input(
                 "MAINTITLE (utf-8)"
             ).classes("w-64").props("clearable")
-        with ui.row():
             # parent class has attribute called param
             self.params_ = ui.input(
                 "PARAMS (byte string in hexadecimal)"
@@ -52,19 +54,29 @@ class SFOEditor(SFOContext):
             self.savedata_blocks = ui.input(
                 "SAVEDATA_BLOCKS (uint64)",
                 validation={
-                    f"Input value must be between {SAVEBLOCKS_MIN} and {SAVEBLOCKS_MAX}!": lambda s: int_validation(s, SAVEBLOCKS_MIN, SAVEBLOCKS_MAX)
+                    f"Input is not a uint64!": lambda s: int_validation(s, 0, 0xFF_FF_FF_FF_FF_FF_FF_FF)
                 }
             ).classes("w-64").props("clearable")
+        with ui.row():
             self.savedata_directory = ui.input(
                 "SAVEDATA_DIRECTORY (utf-8)"
             ).classes("w-64").props("clearable")
-        with ui.row():
             self.savedata_list_param = ui.input(
                 "SAVEDATA_LIST_PARAM (uint32)",
                 validation={"Input value is not a uint32!": lambda s: int_validation(s, 0, 0xFF_FF_FF_FF)}
             ).classes("w-64").props("clearable")
+            self.savedata_revision = ui.input(
+                "SAVEDATA_REVISION (byte string in hexadecimal) (PS5 only)"
+            ).classes("w-64").props("clearable")
+        with ui.row():
             self.subtitle = ui.input(
                 "SUBTITLE (utf-8)"
+            ).classes("w-64").props("clearable")
+            self.system_blocks = ui.input(
+                "SYSTEM_BLOCKS (uint64) (PS5 only)",
+                validation={
+                    f"Input is not a uint64!": lambda s: int_validation(s, 0, 0xFF_FF_FF_FF_FF_FF_FF_FF)
+                }
             ).classes("w-64").props("clearable")
             self.title_id = ui.input(
                 "TITLE_ID (utf-8)"
@@ -76,12 +88,15 @@ class SFOEditor(SFOContext):
             "CATEGORY": self.category,
             "DETAIL": self.detail,
             "FORMAT": self.format,
+            "LINEAGE_ID": self.lineage_id,
             "MAINTITLE": self.maintitle,
             "PARAMS": self.params_,
             "SAVEDATA_BLOCKS": self.savedata_blocks,
             "SAVEDATA_DIRECTORY": self.savedata_directory,
             "SAVEDATA_LIST_PARAM": self.savedata_list_param,
+            "SAVEDATA_REVISION": self.savedata_revision,
             "SUBTITLE": self.subtitle,
+            "SYSTEM_BLOCKS": self.system_blocks,
             "TITLE_ID": self.title_id,
         }
 
@@ -111,7 +126,10 @@ class SFOEditor(SFOContext):
 
         self.p_data = self.param_data.copy()
         for param in self.p_data:
-            self.map[param["key"]].value = param["value"]
+            p = self.map.get(param["key"])
+            if p is None:
+                continue
+            p.value = param["value"]
         self.print_info()
 
         self.enable_buttons()
@@ -123,12 +141,15 @@ class SFOEditor(SFOContext):
             "CATEGORY": self.category.value,
             "DETAIL": self.detail.value,
             "FORMAT": self.format.value,
+            "LINEAGE_ID": self.lineage_id.value,
             "MAINTITLE": self.maintitle.value,
             "PARAMS": self.params_.value,
             "SAVEDATA_BLOCKS": self.str_to_int(self.savedata_blocks.value),
             "SAVEDATA_DIRECTORY": self.savedata_directory.value,
             "SAVEDATA_LIST_PARAM": self.str_to_int(self.savedata_list_param.value),
+            "SAVEDATA_REVISION": self.savedata_revision.value,
             "SUBTITLE": self.subtitle.value,
+            "SYSTEM_BLOCKS": self.str_to_int(self.system_blocks.value),
             "TITLE_ID": self.title_id.value
         }
 
@@ -140,7 +161,8 @@ class SFOEditor(SFOContext):
             ui.notify(f"Created {bak_path}.")
 
             for key, val in parameters.items():
-                self.patch_parameter(key, val)
+                if self.parameter_exists(key):
+                    self.patch_parameter(key, val)
             await self.editor_write()
         except OrbisError as e:
             ui.notify(e)

@@ -9,11 +9,11 @@ from zipfile import (
     ZIP_STORED
 )
 from utils.constants import (
-    MAX_FILES, GENERAL_CHUNKSIZE, SAVESIZE_MAX, SAVEBLOCKS_MAX,
+    MAX_FILES, GENERAL_CHUNKSIZE, SAVESIZE_MAX,
     MAX_FILENAME_LEN, MAX_PATH_LEN, PARAM_NAME, SCE_SYS_NAME,
     MANDATORY_SCE_SYS_CONTENTS, SYS_FILE_MAX
 )
-from utils.orbis import get_path_len, compute_saveblocks
+from utils.orbis import get_path_len, compute_saveblocks, get_max_saveblocks
 from utils.conversions import gb_to_bytes, bytes_to_mb
 from utils.exceptions import FileError
 
@@ -54,7 +54,7 @@ class _ZipFile(ZipFile):
         # prevent loading metadata for over ZIP_MAX_ENTRIES entries
         self.filelist = BoundedZipInfoCache()
         super()._RealGetContents()
-def _zip_unpack(src_file: str, dst_dir: str) -> int:
+def _zip_unpack(src_file: str, dst_dir: str, format: str) -> int:
     dst_dir = os.path.realpath(dst_dir)
     total_size = 0
     mandatory_cnt = 0
@@ -148,8 +148,8 @@ def _zip_unpack(src_file: str, dst_dir: str) -> int:
             raise FileError(
                 "Archive is missing mandatory sce_sys files!"
             )
-        saveblocks = compute_saveblocks(total_size, len(il))
-        if saveblocks > SAVEBLOCKS_MAX:
+        saveblocks = compute_saveblocks(total_size, len(il), format)
+        if saveblocks > get_max_saveblocks(format):
             raise FileError(
                 "Unpacked archive will exceed max size!"
             )
@@ -210,9 +210,9 @@ def _zip_unpack_sfo(src_file: str, dst_dir: str) -> str:
                 dst.write(chunk)
     return out
 
-async def zip_unpack(src_file: str, dst_dir: str) -> int:
+async def zip_unpack(src_file: str, dst_dir: str, format: str) -> int:
     try:
-        return await asyncio.to_thread(_zip_unpack, src_file, dst_dir)
+        return await asyncio.to_thread(_zip_unpack, src_file, dst_dir, format)
     except BadZipFile:
         raise FileError("Invalid archive!")
 async def zip_unpack_sfo(src_file: str, dst_dir: str) -> str:

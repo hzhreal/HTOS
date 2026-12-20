@@ -6,17 +6,44 @@ def mb_to_bytes(n: int) -> int:
 def gb_to_bytes(n: int) -> int:
     return n << 30
 
-def saveblocks_to_bytes(blocks: int) -> int:
+def saveblocks_to_bytes_ps4(blocks: int) -> int:
     return blocks << 15
+def saveblocks_to_bytes_ps5(blocks: int) -> int:
+    return blocks << 16
+def saveblocks_to_bytes(blocks: int, format: str) -> int:
+    if format == "obs":
+        return saveblocks_to_bytes_ps4(blocks)
+    elif format == "ppr":
+        return saveblocks_to_bytes_ps5(blocks)
+    else:
+        assert 0
 
-def bytes_to_saveblocks(n: int) -> int:
+def bytes_to_saveblocks_ps4(n: int) -> int:
     return n >> 15
+def bytes_to_saveblocks_ps5(n: int) -> int:
+    return n >> 16
+def bytes_to_saveblocks(n: int, format: str) -> int:
+    if format == "obs":
+        return bytes_to_saveblocks_ps4(n)
+    elif format == "ppr":
+        return bytes_to_saveblocks_ps5(n)
+    else:
+        assert 0
+
+def mb_to_saveblocks_ps4(n: int) -> int:
+    return n << 5
+def mb_to_saveblocks_ps5(n: int) -> int:
+    return n << 4
+def mb_to_saveblocks(n: int, format: str) -> int:
+    if format == "obs":
+        return mb_to_saveblocks_ps4(n)
+    elif format == "ppr":
+        return mb_to_saveblocks_ps5(n)
+    else:
+        assert 0
 
 def bytes_to_mb(n: int) -> int:
     return n >> 20
-
-def mb_to_saveblocks(n: int) -> int:
-    return n << 5
 
 def round_half_up(c: float) -> int:
     if c == 0.0:

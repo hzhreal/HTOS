@@ -25,6 +25,7 @@ from utils.constants import (
     DATABASENAME_THREADS, DATABASENAME_ACCIDS, DATABASENAME_BLACKLIST, BLACKLIST_MESSAGE, RANDOMSTRING_LENGTH, BASE_ERROR_MSG,
     logger, blacklist_logger, psnawp, verify_titleids
 )
+from utils.orbis import Save, save_get_from_path
 from utils.embeds import emb_il, embChannelError, retry_emb, blacklist_emb, gd_maintenance_emb, embe
 from utils.extras import generate_random_string
 from utils.type_helpers import uint64
@@ -164,7 +165,7 @@ async def cleanup(
           remote_mount_paths: list[str] | None
         ) -> None:
     """Used to cleanup after a command utilizing the ps4 (remote)."""
-    if local_folders is not None and len(local_folders) > 0:
+    if local_folders:
         for folderpath in local_folders:
             try:
                 if await aiofiles.os.path.exists(folderpath):
@@ -172,7 +173,7 @@ async def cleanup(
             except OSError as e:
                 logger.error(f"Error accessing {folderpath} when cleaning up: {e}")
 
-    if remote_savelist is not None and len(remote_savelist) > 0:
+    if remote_savelist:
         try:
             async with asyncio.timeout(MISC_TIMEOUT):
                 await fInstance.delete_list(PS_UPLOADDIR, remote_savelist)
@@ -181,7 +182,7 @@ async def cleanup(
         except (FTPError, OSError) as e:
             logger.error(f"An error occurred when cleaning up (FTP): {e}")
 
-    if remote_mount_paths is not None and len(remote_mount_paths) > 0:
+    if remote_mount_paths:
         for mountlocation in remote_mount_paths[:]:
             try:
                 async with asyncio.timeout(MISC_TIMEOUT):
@@ -297,30 +298,8 @@ async def make_workspace(ctx: discord.ApplicationContext, workspaceList: list[st
             await ctx.respond(embed=retry_emb)
             raise WorkspaceError("Please try again.")
 
-def enumerate_files(files: list[str], rand_str: str) -> list[str]:
-    """Adds a random string at the end of the filename for save pairs, used to make sure there is no overwriting remotely."""
-    out = []
-    for i in range(0, len(files), 2):
-        path = files[i]
-        base = os.path.basename(path).removesuffix(".bin")
-        s = f"{base}_{rand_str}"
-        out.append(s)
-        out.append(s + ".bin")
-    return out
-
-async def get_savenames_from_bin_ext(path: str) -> list[str]:
-    savenames = []
-    saves = await aiofiles.os.listdir(path)
-
-    for save in saves:
-        base, ext = os.path.splitext(save)
-        if ext != ".bin":
-            continue
-        if base in saves:
-            savenames.append(base)
-    return savenames
-
-async def list_stored_saves() -> dict[str, dict[str, dict[str, str]]]:
+type StoredSaves = dict[str, dict[str, dict[str, list[Save]]]]
+async def list_stored_saves() -> StoredSaves:
     """Lists the saves in the stored folder, used in the quick resign command."""
     game_list = await aiofiles.os.listdir(STORED_SAVES_FOLDER)
     stored_saves = {}
@@ -337,16 +316,17 @@ async def list_stored_saves() -> dict[str, dict[str, dict[str, str]]]:
             game_regions = await aiofiles.os.listdir(gamepath)
 
             for region in game_regions:
-                regionpath = os.path.join(STORED_SAVES_FOLDER, game, region)
+                regionpath = os.path.join(gamepath, region)
                 if await aiofiles.os.path.isdir(regionpath):
                     stored_saves[game][region] = {}
 
                     gamesaves = await aiofiles.os.listdir(regionpath)
                     for save in gamesaves:
-                        savepath = os.path.join(STORED_SAVES_FOLDER, game, region, save)
+                        savepath = os.path.join(regionpath, save)
                         if await aiofiles.os.path.isdir(savepath):
-                            if len(await get_savenames_from_bin_ext(savepath)) > 0:
-                                stored_saves[game][region][save] = savepath
+                            saves = await save_get_from_path(savepath)
+                            if len(saves) > 0:
+                                stored_saves[game][region][save] = saves
 
     return stored_saves
 
