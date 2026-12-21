@@ -122,7 +122,7 @@ class SaveFile:
         await self.batch.sInstance.socket_update(self.batch.mount_location, self.savename_randstr)
         savepath = await self.batch.fInstance.dlencrypted_bulk(self.batch.user_id, self.save_randstr, self.title_id)
         if self.reregion_check:
-            sp = await extra_reregion_post(savepath, self.title_id)
+            sp = await extra_reregion_post(savepath, self.title_id, save_has_bin(self.save))
             if sp:
                 savepath = sp
         await fix_pfs_auth_code_info(savepath)
@@ -152,6 +152,9 @@ class SaveFile:
 
 def save_get_name(save: Save) -> str:
     return save[0]
+
+def save_has_bin(save: Save) -> bool:
+    return len(save) == 2
 
 def save_get_console_name(save: Save):
     if len(save) == 2:

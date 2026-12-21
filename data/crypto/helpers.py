@@ -990,6 +990,7 @@ def extra_reregion_pre_needs_folder(
 async def extra_reregion_post(
           savepath: str,
           title_id: str,
+          has_bin: bool
         ) -> str:
     """
     On encrypted savepairs.
@@ -1029,6 +1030,7 @@ async def extra_reregion_post(
         rand_str = generate_random_string(RANDOMSTRING_LENGTH)
         new_file = os.path.join(savefolder, new_name + f"_{rand_str}")
     await aiofiles.os.rename(savepath, new_file)
-    await aiofiles.os.rename(savepath + ".bin", new_file + ".bin")
+    if has_bin:
+        await aiofiles.os.rename(savepath + ".bin", new_file + ".bin")
     return new_file
 
