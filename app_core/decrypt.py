@@ -98,7 +98,7 @@ class Decrypt(TabBase):
                     await mkdir(destination_directory)
 
                     info = f"(save {j}/{batch.savecount}, batch {i}/{batches})"
-                    self.logger.info(f"Decrypting **{savefile.savename}**, {info}...")
+                    self.logger.info(f"Decrypting `{savefile.savename}`, {info}...")
 
                     await savefile.dump()
                     await C1ftp.download_folder(batch.mount_location, destination_directory, not include_sce_sys)
@@ -110,7 +110,7 @@ class Decrypt(TabBase):
                     if not ignore_secondlayer_checks:
                         await extra_decrypt(None, savefile.title_id, destination_directory, savefile.savename, True)
 
-                    self.logger.info(f"Decrypted **{savefile.savename}** {info}.")
+                    self.logger.info(f"Decrypted `{savefile.savename}` {info}.")
                 except (SocketError, FTPError, OrbisError, CryptoError, OSError) as e:
                     await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
                     self.logger.error(f"`{str(e)}` Stopping...")
@@ -122,10 +122,11 @@ class Decrypt(TabBase):
                     self.enable_buttons()
                     return
                 j += 1
-            await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
-            self.logger.info(f"**{batch.printed}** has been decrypted (batch {i}/{batches}).")
-            self.logger.info(f"Batch can be found at ```{destination_directory_outer}```.")
+            await cleanup(C1ftp, None, batch.uploaded_files, mount_paths)
+            self.logger.info(f"`{batch.printed}` has been decrypted (batch {i}/{batches}).")
+            self.logger.info(f"Batch can be found at `{destination_directory_outer}`.")
             i += 1
+        await cleanup_simple(workspace_folders)
         self.logger.info("Done!")
         self.enable_buttons()
 

@@ -34,9 +34,8 @@ from utils.helpers import (
 )
 from utils.orbis import (
     SaveBatch, SaveFile,
-    sfo_ctx_create, sfo_ctx_write, sfo_ctx_patch_parameters,
-    sfo_ctx_get_format, sfo_format_has_bin, sfo_format_get_console, obtainCUSA,
-    validate_savedirname, validate_savedirname_path,
+    sfo_ctx_create, sfo_ctx_write, sfo_ctx_get_format, sfo_format_has_bin, sfo_format_get_console, obtainCUSA,
+    sfo_ctx_get_system_blocks, validate_savedirname, validate_savedirname_path, sfo_ctx_patch_blocks, resign,
     fix_pfs_auth_code_info, save_get_name, save_change_dirname_many
 )
 from utils.exceptions import PSNIDError
@@ -220,7 +219,7 @@ class Quick(commands.Cog):
             )
 
             # populate sfo data
-            archives: list[tuple[str, str, str, str]] = [] # (path, format, title id, savename)
+            archives: list[tuple[str, str, str, str, int]] = [] # (path, format, title id, savename, system_blocks)
             for entry in uploaded_file_paths:
                 for archive in entry:
                     archive = save_get_name(archive)
@@ -235,17 +234,18 @@ class Quick(commands.Cog):
                         validate_savedirname_path(savename + ".bin")
                     else:
                         validate_savedirname_path(savename)
+                    system_blocks = sfo_ctx_get_system_blocks(sfo, format)
                     archives.append(
-                        (archive, format, title_id, savename)
+                        (archive, format, title_id, savename, system_blocks)
                     )
 
             # divide into batches to deal with dupe output saves
             # for this to behave the same on case sensitive and case insensitive filesystems
             # make batch dupe check condition case-insensitive
             inp = archives
-            archive_batches: list[list[tuple[str, str, str, str]]] = []
-            cur_batch: list[tuple[str, str, str, str]] = []
-            next_batch: list[tuple[str, str, str, str]] = []
+            archive_batches: list[list[tuple[str, str, str, str, int]]] = []
+            cur_batch: list[tuple[str, str, str, str, int]] = []
+            next_batch: list[tuple[str, str, str, str, int]] = []
             cur_batch_map: set[tuple[str, str]] = set() # (title_id, savename.lower())
             i = 0
             while len(inp) != 0:
@@ -257,12 +257,12 @@ class Quick(commands.Cog):
                     cur_batch_map = set()
                     i = 0
                     continue
-                archive, format, title_id, savename = inp[i]
+                archive, format, title_id, savename, system_blocks = inp[i]
                 if (title_id, savename.lower()) in cur_batch_map:
-                    next_batch.append((archive, format, title_id, savename))
+                    next_batch.append((archive, format, title_id, savename, system_blocks))
                     i += 1
                     continue
-                cur_batch.append((archive, format, title_id, savename))
+                cur_batch.append((archive, format, title_id, savename, system_blocks))
                 cur_batch_map.add((title_id, savename.lower()))
                 i += 1
         except HTTPError as e:
@@ -291,21 +291,22 @@ class Quick(commands.Cog):
 
             savecount = len(batch)
             j = 1
-            for archive, format, title_id, savename in batch:
+            for archive, format, title_id, savename, system_blocks in batch:
                 savenames.append(savename)
                 try:
                     # unzip archive
-                    saveblocks = await zip_unpack(archive, newUPLOAD_DECRYPTED, format)
-
-                    # perform second layer checks
-                    if not ignore_secondlayer_checks:
-                        await extra_import(title_id, newDOWNLOAD_DECRYPTED, savename)
+                    saveblocks, sysblocks = await zip_unpack(archive, newUPLOAD_DECRYPTED, format, system_blocks)
 
                     # process sfo (there are no duplicate entries in archive, no need to grab savename and title_id again)
                     sfo_path = os.path.join(newUPLOAD_DECRYPTED, SCE_SYS_NAME, PARAM_NAME)
                     sfo = await sfo_ctx_create(sfo_path)
-                    sfo_ctx_patch_parameters(sfo, SAVEDATA_BLOCKS=saveblocks, ACCOUNT_ID=user_id)
+                    sfo_ctx_patch_blocks(sfo, format, saveblocks, sysblocks)
+                    resign(sfo, user_id)
                     await sfo_ctx_write(sfo, sfo_path)
+
+                    # perform second layer checks
+                    if not ignore_secondlayer_checks:
+                        await extra_import(title_id, newDOWNLOAD_DECRYPTED, savename)
 
                     # createsave
                     await embed_edit(
@@ -323,7 +324,7 @@ class Quick(commands.Cog):
                     uploaded_file_paths.append(temp_savename)
                     if has_bin := sfo_format_has_bin(format):
                         uploaded_file_paths.append(temp_savename + ".bin")
-                    task = [lambda: C1socket.socket_createsave(PS_UPLOADDIR, temp_savename, saveblocks, format)]
+                    task = [lambda: C1socket.socket_createsave(PS_UPLOADDIR, temp_savename, saveblocks, sysblocks, format)]
                     await task_handler(d_ctx, task, [])
 
                     mount_paths.append(mount_location_new)
@@ -403,7 +404,6 @@ class Quick(commands.Cog):
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
 
-            await asyncio.sleep(1)
             await cleanup(C1ftp, None, uploaded_file_paths, mount_paths)
             i += 1
         await cleanup_simple(workspace_folders)
@@ -527,7 +527,6 @@ class Quick(commands.Cog):
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
 
-            await asyncio.sleep(1)
             i += 1
         await cleanup_simple(workspace_folders)
         await INSTANCE_LOCK_global.release(ctx.author.id)

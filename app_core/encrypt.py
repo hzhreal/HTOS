@@ -109,7 +109,7 @@ class Encrypt(TabBase):
                 try:
                     await savefile.construct()
                     info = f"(save {j}/{batch.savecount}, batch {i}/{batches})"
-                    self.logger.info(f"Encrypting **{savefile.savename}**, {info}...")
+                    self.logger.info(f"Encrypting `{savefile.savename}`, {info}...")
 
                     await savefile.dump()
                     await savefile.download_sys_elements([savefile.ElementChoice.SFO])
@@ -118,7 +118,7 @@ class Encrypt(TabBase):
                     if len(files) == 0:
                         raise FileError("Could not list any decrypted saves!")
                     parsed_list = self.parse_filelist(files)
-                    t = f"### {savefile.savename} ({savefile.title_id})\n\n" + parsed_list
+                    t = f"### `{savefile.savename}` ({savefile.title_id})\n\n" + parsed_list
                     self.encrypt_folder_list.write(None, t)
                     self.show_encrypt_objs()
                     self.logger.info("Waiting for folder to encrypt...")
@@ -141,7 +141,7 @@ class Encrypt(TabBase):
 
                     await savefile.download_sys_elements([savefile.ElementChoice.SFO])
                     await savefile.resign()
-                    self.logger.info(f"Encrypted `{dec_print}` into **{savefile.savename}** for {p}, {info}.")
+                    self.logger.info(f"Encrypted `{dec_print}` into `{savefile.savename}` for {p}, {info}.")
                 except (SocketError, FTPError, OrbisError, FileError, CryptoError, OSError) as e:
                     await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
                     self.logger.error(f"`{str(e)}` Stopping...")
@@ -159,10 +159,11 @@ class Encrypt(TabBase):
                 self.hide_encrypt_objs()
                 self.event.clear()
                 j += 1
-            await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
-            self.logger.info(f"Encrypted files into **{batch.printed}** for {p} (batch {i}/{batches}).")
-            self.logger.info(f"Batch can be found at ```{batch.fInstance.download_encrypted_path}```.")
+            await cleanup(C1ftp, None, batch.uploaded_files, mount_paths)
+            self.logger.info(f"Encrypted files into `{batch.printed}` for {p} (batch {i}/{batches}).")
+            self.logger.info(f"Batch can be found at `{batch.fInstance.download_encrypted_path}`.")
             i += 1
+        await cleanup_simple(workspace_folders)
         self.logger.info("Done!")
         self.enable_buttons()
 

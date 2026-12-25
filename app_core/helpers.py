@@ -32,9 +32,10 @@ async def get_files_recursive(folder: str, files: list[str] | None = None) -> li
 
 async def get_files(folder: str, recursivity: bool) -> list[str]:
     if recursivity:
-        await get_files_recursive(folder)
+        files = await get_files_recursive(folder)
     else:
-        await get_files_nonrecursive(folder)
+        files = await get_files_nonrecursive(folder)
+    return files
 
 async def prepare_save_input_folder(folder_path: str, output_folder_path: str, recursivity: bool) -> list[list[Save]]:
     finished_files = []
@@ -43,7 +44,7 @@ async def prepare_save_input_folder(folder_path: str, output_folder_path: str, r
         files = await get_files_recursive(folder_path)
     else:
         files = await get_files_nonrecursive(folder_path)
-    saves = save_get_from_path(files)
+    saves = await save_get_from_path(files)
 
     # no files in output root, only folder for each batch
     cur_output_dir = os.path.join(output_folder_path, os.path.basename(output_folder_path))
@@ -51,8 +52,13 @@ async def prepare_save_input_folder(folder_path: str, output_folder_path: str, r
 
     finished_files_cycle = []
     for save in saves:
-        save_dst = save_change_dirname(save, output_folder_path)
-        already_exists = any(await exists(x) for x in save)
+        save_dst = save_change_dirname(save, cur_output_dir)
+        already_exists = False
+        for x in save_dst:
+            if not await exists(x):
+                continue
+            already_exists = True
+            break
         if already_exists:
             cur_output_dir = os.path.join(output_folder_path, generate_random_string(RANDOMSTRING_LENGTH))
             await mkdir(cur_output_dir)
@@ -106,7 +112,7 @@ async def calculate_foldersize(folder_path: str, recursivity: bool) -> tuple[int
 async def copy_files_dir(src_files: list[str], src_dir: str, dst_dir: str) -> None:
     for f in src_files:
         rel = os.path.relpath(f, src_dir)
-        rel_dir = os.path.dirname(rel)
+        rel_dir = os.path.dirname(os.path.join(dst_dir, rel))
         if not await exists(rel_dir):
             await makedirs(rel_dir, exist_ok=True)
         dst = os.path.join(dst_dir, rel)
@@ -122,7 +128,6 @@ async def prepare_single_save_folder(save: Save, output_folder_path: str) -> Sav
     return save_dst
 
 def int_validation(s: str | int, min_: int | None, max_: int | None) -> bool:
-    assert min_ < max_
     if type(s) == str and s.lower().startswith("0x"):
         s = s[2:]
         try:
@@ -142,5 +147,6 @@ def int_validation(s: str | int, min_: int | None, max_: int | None) -> bool:
         m2 = float("inf")
     else:
         m2 = max_
+    assert m1 < m2
     return m1 <= n <= m2
 

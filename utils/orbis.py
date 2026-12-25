@@ -337,6 +337,18 @@ def sfo_ctx_get_format(ctx: SFOContext) -> str:
         raise OrbisError("Unsupported save format (PS5 saves are not supported)!")
     return format
 
+def sfo_ctx_get_system_blocks(ctx: SFOContext, format: str) -> int:
+    if format == "ppr":
+        s = ctx.get_param_value("SYSTEM_BLOCKS")
+    else:
+        s = 0
+    return s
+
+def sfo_ctx_patch_blocks(ctx: SFOContext, format: str, savedata_blocks: int, system_blocks: int) -> None:
+    ctx.patch_parameter("SAVEDATA_BLOCKS", savedata_blocks)
+    if format == "ppr":
+        ctx.patch_parameter("SYSTEM_BLOCKS", system_blocks)
+
 def sfo_format_has_bin(format: str) -> bool:
     return format == "obs"
 
@@ -567,4 +579,13 @@ def compute_saveblocks(total_folder_size: int, entry_count: int, format: str) ->
         n += r
 
     return bytes_to_saveblocks(n, format) + m
+
+def compute_total_blocks(savedata_blocks: int, system_blocks: int) -> int:
+    b = savedata_blocks
+    if system_blocks != 0:
+        b += savedata_blocks
+    return b
+
+def compute_system_blocks(total_blocks: int, savedata_blocks: int) -> int:
+    return total_blocks - savedata_blocks
 

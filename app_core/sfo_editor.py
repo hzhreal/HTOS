@@ -181,7 +181,7 @@ class SFOEditor(SFOContext):
         if f:
             self.disable_buttons()
             self.sfopath = f[0]
-            self.sfopath_label.set_content(f"```{self.sfopath}```")
+            self.sfopath_label.set_content(f"`{self.sfopath}`")
         await self.on_start()
 
     def disable_buttons(self) -> None:

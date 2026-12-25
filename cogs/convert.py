@@ -182,7 +182,6 @@ class Convert(commands.Cog):
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
 
-            await asyncio.sleep(1)
             i += 1
         await cleanup_simple(workspace_folders)
         await INSTANCE_LOCK_global.release(ctx.author.id)

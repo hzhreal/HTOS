@@ -227,7 +227,6 @@ class Encrypt(commands.Cog):
                 await INSTANCE_LOCK_global.release(ctx.author.id)
                 return
 
-            await asyncio.sleep(1)
             await cleanup(C1ftp, None, batch.uploaded_files, mount_paths)
             i += 1
         await cleanup_simple(workspace_folders)

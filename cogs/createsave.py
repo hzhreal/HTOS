@@ -27,10 +27,10 @@ from utils.helpers import (
     psusername, upload2_special, task_handler, embed_edit, embed_construct
 )
 from utils.orbis import (
-    sfo_ctx_patch_parameters, obtainCUSA,
-    validate_savedirname, validate_savedirname_path,
+    obtainCUSA, validate_savedirname, validate_savedirname_path,
     sfo_ctx_create, sfo_ctx_write, sfo_ctx_get_format, sfo_format_has_bin, sfo_format_get_console,
-    sys_files_validator, fix_pfs_auth_code_info, save_flatten, get_max_saveblocks,
+    sfo_ctx_patch_blocks, resign, sys_files_validator, fix_pfs_auth_code_info, save_flatten,
+    get_max_saveblocks, compute_system_blocks, compute_total_blocks
 )
 from utils.exceptions import PSNIDError, FileError, OrbisError, WorkspaceError, TaskCancelledError
 from utils.instance_lock import INSTANCE_LOCK_global
@@ -42,8 +42,9 @@ SAVEBLOCKS_DESC = (
     f"Max {SAVESIZE_MB_MAX} MB."
 )
 
-f"The value you put in will determine savesize (blocks * 32768 for PS4 and blocks * 65536 for PS5)."
-SAVESIZE_MB_DESC = "The value you put in will determine savesize (in MB)."
+f"The value you put in will determine save size (blocks * 32768 for PS4 and blocks * 65536 for PS5)."
+SAVESIZE_MB_DESC = "The value you put in will determine save size (in MB)."
+SYSBLOCKS_DESC = "If set, save size will be doubled, but more space will not be available for files (PS5 only)."
 
 class CreateSave(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
@@ -59,6 +60,7 @@ class CreateSave(commands.Cog):
               savename: Option(str, description="The name of the save."),
               saveblocks: Option(int, description=SAVEBLOCKS_DESC, min_value=1, default=0),
               savesize_mb: Option(int, description=SAVESIZE_MB_DESC, min_value=SAVESIZE_MB_MIN, max_value=SAVESIZE_MB_MAX, default=0),
+              system_blocks: Option(bool, description=SYSBLOCKS_DESC, default=False),
               playstation_id: Option(str, description=PS_ID_DESC, default=""),
               shared_gd_link: Option(str, description=SHARED_GD_LINK_DESC, default=""),
               ignore_secondlayer_checks: Option(bool, description=IGNORE_SECONDLAYER_DESC, default=False)
@@ -114,7 +116,6 @@ class CreateSave(commands.Cog):
 
             # handle sce_sys first
             await aiofiles.os.mkdir(scesys_local)
-            await asyncio.sleep(0.5)
             uploaded_file_paths_sys = save_flatten(
                 (
                     await upload2(
@@ -160,11 +161,16 @@ class CreateSave(commands.Cog):
             # elif savesize_mb:
             else:
                 saveblocks = mb_to_saveblocks(savesize_mb, format)
-            max_saveblocks = get_max_saveblocks(format)
-            if saveblocks > max_saveblocks:
-                raise OrbisError(f"Max saveblocks is {saveblocks} ({SAVESIZE_MB_MAX} MB)!")
+            system_blocks = int(system_blocks)
+            total_blocks = compute_total_blocks(saveblocks, system_blocks)
+            max_total_blocks = get_max_saveblocks(format)
+            if total_blocks > max_total_blocks:
+                raise OrbisError(f"Max total blocks is {max_total_blocks} ({SAVESIZE_MB_MAX} MB)!")
+            system_blocks = compute_system_blocks(total_blocks, saveblocks)
 
-            sfo_ctx_patch_parameters(sfo_ctx, ACCOUNT_ID=user_id, SAVEDATA_DIRECTORY=savename, SAVEDATA_BLOCKS=saveblocks)
+            sfo_ctx_patch_blocks(sfo_ctx, format, saveblocks, system_blocks)
+            resign(sfo_ctx, user_id)
+            sfo_ctx.patch_parameter("SAVEDATA_DIRECTORY", savename)
             title_id = obtainCUSA(sfo_ctx)
             await sfo_ctx_write(sfo_ctx, sfo_path)
 
@@ -185,7 +191,7 @@ class CreateSave(commands.Cog):
             uploaded_file_paths.append(temp_savename)
             if has_bin:
                 uploaded_file_paths.append(temp_savename + ".bin")
-            task = [lambda: C1socket.socket_createsave(PS_UPLOADDIR, temp_savename, saveblocks, format)]
+            task = [lambda: C1socket.socket_createsave(PS_UPLOADDIR, temp_savename, saveblocks, system_blocks, format)]
             await task_handler(d_ctx, task, [])
 
             mount_paths.append(mount_location_new)

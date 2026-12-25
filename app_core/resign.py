@@ -25,6 +25,7 @@ class Resign(TabBase):
         self.disable_buttons()
 
         p = self.profiles.selected_profile.copy()
+        recursivity = self.settings.recursivity.value
 
         self.logger.clear()
         self.logger.info("Starting resign...")
@@ -45,7 +46,7 @@ class Resign(TabBase):
         mount_paths = []
 
         try:
-            saves = await prepare_save_input_folder(self.settings, self.logger, self.in_folder, newUPLOAD_ENCRYPTED)
+            saves = await prepare_save_input_folder(self.in_folder, newUPLOAD_ENCRYPTED, recursivity)
         except OrbisError as e:
             await cleanup_simple(workspace_folders)
             self.logger.error(f"`{str(e)}` Stopping...")
@@ -73,32 +74,33 @@ class Resign(TabBase):
                return
 
             j = 1
-            for savepath in batch.savenames:
-                savefile.path = savepath
+            for save in batch:
+                savefile.save = save
                 try:
                     await savefile.construct()
                     info = f"(save {j}/{batch.savecount}, batch {i}/{batches})"
-                    self.logger.info(f"Resigning **{savefile.basename}**, {info}...")
+                    self.logger.info(f"Resigning `{savefile.savename}`, {info}...")
 
                     await savefile.dump()
                     await savefile.resign()
-                    self.logger.info(f"Resigned **{savefile.basename}** to {p}, {info}.")
+                    self.logger.info(f"Resigned `{savefile.savename}` to {p}, {info}.")
 
                 except (SocketError, FTPError, OrbisError, OSError) as e:
-                    await cleanup(C1ftp, workspace_folders, batch.entry, mount_paths)
+                    await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
                     self.logger.error(f"`{str(e)}` Stopping...")
                     self.enable_buttons()
                     return
                 except Exception:
-                    await cleanup(C1ftp, workspace_folders, batch.entry, mount_paths)
+                    await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
                     self.logger.exception("Unexpected error. Stopping...")
                     self.enable_buttons()
                     return
                 j += 1
-            await cleanup(C1ftp, workspace_folders, batch.entry, mount_paths)
-            self.logger.info(f"**{batch.printed}** resigned to {p} (batch {i}/{batches}).")
-            self.logger.info(f"Batch can be found at ```{batch.fInstance.download_encrypted_path}```.")
+            await cleanup(C1ftp, None, batch.uploaded_files, mount_paths)
+            self.logger.info(f"`{batch.printed}` resigned to {p} (batch {i}/{batches}).")
+            self.logger.info(f"Batch can be found at `{batch.fInstance.download_encrypted_path}`.")
             i += 1
+        await cleanup_simple(workspace_folders)
         self.logger.info("Done!")
         self.enable_buttons()
 

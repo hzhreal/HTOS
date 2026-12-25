@@ -77,7 +77,7 @@ class QuickCodes(TabBase):
             for savegame in entry:
                 info = f"(file {j}/{entry_count}, batch {i}/{batches})"
                 basename = os.path.basename(savegame)
-                self.logger.info(f"Applying codes to {basename}, {info}.")
+                self.logger.info(f"Applying codes to `{basename}`, {info}.")
 
                 qc.filePath = savegame
                 try:
@@ -101,8 +101,8 @@ class QuickCodes(TabBase):
             finished_files = completed_print(completed)
             shutil.copytree(out_path, out, dirs_exist_ok=True)
 
-            self.logger.info(f"Applied codes to **{finished_files}** (batch {i}/{batches}).")
-            self.logger.info(f"Batch can be found at ```{out}```.")
+            self.logger.info(f"Applied codes to `{finished_files}` (batch {i}/{batches}).")
+            self.logger.info(f"Batch can be found at `{out}`.")
             i += 1
         await cleanup_simple(workspace_folders)
         self.logger.info("Done!")

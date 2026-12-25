@@ -80,7 +80,7 @@ class Convert(TabBase):
             for savegame in entry:
                 info = f"(file {j}/{entry_count}, batch {i}/{batches})"
                 basename = os.path.basename(savegame)
-                self.logger.info(f"Converting {basename}, {info}.")
+                self.logger.info(f"Converting `{basename}`, {info}.")
 
                 try:
                     match self.game_dropdown.value:
@@ -124,15 +124,15 @@ class Convert(TabBase):
                     return
                 completed.append(basename)
                 self.event.clear()
-                self.logger.info(f"Converted {basename} (```{result}```), ({info}).")
+                self.logger.info(f"Converted `{basename}` (`{result}`), ({info}).")
                 j += 1
 
             out = os.path.join(self.out_folder, rand_str)
             finished_files = completed_print(completed)
             shutil.copytree(out_path, out, dirs_exist_ok=True)
 
-            self.logger.info(f"Converted **{finished_files}** (batch {i}/{batches}).")
-            self.logger.info(f"Batch can be found at ```{out}```.")
+            self.logger.info(f"Converted `{finished_files}` (batch {i}/{batches}).")
+            self.logger.info(f"Batch can be found at `{out}`.")
             i += 1
         await cleanup_simple(workspace_folders)
         self.logger.info("Done!")

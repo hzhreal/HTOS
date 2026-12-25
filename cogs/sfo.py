@@ -74,7 +74,7 @@ class SFO(commands.Cog):
             sfo_ctx.editor_read()
             param_embeds = sfo_ctx.dict_embed()
             for emb in param_embeds:
-                await asyncio.sleep(1)
+                await asyncio.sleep(0.5)
                 await ctx.send(embed=emb)
             await ctx.edit(embed=finished_emb)
         except (OrbisError, ValueError) as e:

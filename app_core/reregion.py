@@ -71,18 +71,18 @@ class Reregion(TabBase):
             self.enable_buttons()
             return
 
-        batch = SaveBatch(C1ftp, C1socket, p.account_id, list(sample_save), mount_paths, self.out_folder)
+        batch = SaveBatch(C1ftp, C1socket, p.account_id, [sample_save], mount_paths, self.out_folder)
         savefile = SaveFile("", batch, True)
         try:
             await batch.construct()
-            savefile.save = sample_save
+            savefile.save = batch.entry[0]
             await savefile.construct()
-            self.logger.info(f"Obtaining keystone from {savefile.savename}...")
+            self.logger.info(f"Obtaining keystone from `{savefile.savename}`...")
 
             await savefile.dump()
             await savefile.download_sys_elements([savefile.ElementChoice.SFO, savefile.ElementChoice.KEYSTONE])
             target_titleid = savefile.title_id
-            self.logger.info(f"Keystone from {savefile.savename} ({target_titleid}) obtained.")
+            self.logger.info(f"Keystone from `{savefile.savename}` ({target_titleid}) obtained.")
 
             shutil.rmtree(newUPLOAD_ENCRYPTED)
             await mkdir(newUPLOAD_ENCRYPTED)
@@ -131,11 +131,11 @@ class Reregion(TabBase):
                     savefile.downloaded_sys_elements.add(savefile.ElementChoice.KEYSTONE)
 
                     info = f"(save {j}/{batch.savecount}, batch {i}/{batches})"
-                    self.logger.info(f"Re-regioning **{savefile.savename}**, {info}...")
+                    self.logger.info(f"Re-regioning `{savefile.savename}`, {info}...")
 
                     await savefile.dump()
                     await savefile.resign()
-                    self.logger.info(f"Re-regioned **{savefile.savename}** to {p} (**{target_titleid}**), {info}.")
+                    self.logger.info(f"Re-regioned `{savefile.savename}` to {p} (**{target_titleid}**), {info}.")
 
                 except (SocketError, FTPError, OrbisError, OSError) as e:
                     await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
@@ -148,9 +148,9 @@ class Reregion(TabBase):
                     self.enable_buttons()
                     return
                 j += 1
-            await cleanup(C1ftp, workspace_folders, batch.uploaded_files, mount_paths)
-            self.logger.info(f"**{batch.printed}** re-regioned to {p} (batch {i}/{batches}).")
-            self.logger.info(f"Batch can be found at ```{batch.fInstance.download_encrypted_path}```.")
+            await cleanup(C1ftp, None, batch.uploaded_files, mount_paths)
+            self.logger.info(f"`{batch.printed}` re-regioned to {p} (batch {i}/{batches}).")
+            self.logger.info(f"Batch can be found at `{batch.fInstance.download_encrypted_path}`.")
             if special_reregion and not extra_msg and j > 2:
                 extra_msg = (
                     "Make sure to remove the random string after and including '_' when you are going to copy that file to the console. "
@@ -158,6 +158,7 @@ class Reregion(TabBase):
                 )
             self.logger.info(extra_msg)
             i += 1
+        await cleanup_simple(workspace_folders)
         self.logger.info("Done!")
         self.enable_buttons()
 
@@ -177,7 +178,7 @@ class Reregion(TabBase):
         save = await save_get_from_path(self.in_sample_file)
         if len(save) != 1:
             return False
-        self.sample_savepair = save
+        self.sample_savepair = save[0]
         return True
 
     def disable_buttons(self) -> None:

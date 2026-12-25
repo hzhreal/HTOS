@@ -17,9 +17,9 @@ from utils.constants import (
 from utils.workspace import cleanup, init_workspace
 from utils.orbis import (
     is_valid_savedirname, validate_savedirname_path, sys_files_validator,
-    sfo_ctx_create, sfo_ctx_write, sfo_ctx_patch_parameters,
-    sfo_format_has_bin, sfo_ctx_get_format, sfo_format_get_console,
-    obtainCUSA, fix_pfs_auth_code_info, get_max_saveblocks
+    sfo_ctx_create, sfo_ctx_write, sfo_format_has_bin, sfo_ctx_get_format, sfo_format_get_console,
+    obtainCUSA, fix_pfs_auth_code_info, get_max_saveblocks,
+    compute_total_blocks, compute_system_blocks, sfo_ctx_patch_blocks, resign
 )
 from utils.exceptions import OrbisError
 from utils.conversions import mb_to_saveblocks, saveblocks_to_bytes, bytes_to_mb
@@ -48,6 +48,9 @@ class Createsave(TabBase):
             "Savesize (MB)",
             validation={"Invalid savesize!": lambda s: int_validation(s, SAVESIZE_MB_MIN, SAVESIZE_MB_MAX)}
         ).classes("w-64").props("clearable")
+        self.system_blocks_checkbox = ui.checkbox(
+            "Use system blocks, doubles size but more space will not be available for files (PS5 only)."
+        )
         self.ignore_secondlayer_checks_checkbox = ui.checkbox("Ignore secondlayer checks")
         self.start_button = ui.button("Start", on_click=self.on_start)
         self.logger = Logger(self.settings)
@@ -64,7 +67,7 @@ class Createsave(TabBase):
             if type(self.savesize_mb.value) == str and self.savesize_mb.value.lower().startswith("0x"):
                 savesize_mb = int(self.savesize_mb.value[2:], 16)
             else:
-                savesize_mb = int(self.savesize_mb)
+                savesize_mb = int(self.savesize_mb.value)
             saveblocks = None
         else:
             ui.notify("Savesize is not set!")
@@ -81,6 +84,7 @@ class Createsave(TabBase):
         self.disable_buttons()
 
         savename = self.savename.value
+        system_blocks = self.system_blocks_checkbox.value
         ignore_secondlayer_checks = self.ignore_secondlayer_checks_checkbox.value
         p = self.profiles.selected_profile.copy()
         recursivity = self.settings.recursivity.value
@@ -130,15 +134,20 @@ class Createsave(TabBase):
                 pass
             # elif savesize_mb:
             else:
-                saveblocks = mb_to_saveblocks(savesize_mb)
-            max_saveblocks = get_max_saveblocks(format)
-            if saveblocks > max_saveblocks:
-                raise OrbisError(f"Max saveblocks is {saveblocks} ({SAVESIZE_MB_MAX} MB)!")
+                saveblocks = mb_to_saveblocks(savesize_mb, format)
+            system_blocks = int(system_blocks)
+            total_blocks = compute_total_blocks(saveblocks, system_blocks)
+            max_total_blocks = get_max_saveblocks(format)
+            if total_blocks > max_total_blocks:
+                raise OrbisError(f"Max total blocks is {max_total_blocks} ({SAVESIZE_MB_MAX} MB)!")
+            system_blocks = compute_system_blocks(total_blocks, saveblocks)
             savesize = saveblocks_to_bytes(saveblocks, format)
             self.saveblocks.set_value(saveblocks)
             self.savesize_mb.set_value(bytes_to_mb(savesize))
 
-            sfo_ctx_patch_parameters(sfo_ctx, ACCOUNT_ID=p.account_id, SAVEDATA_DIRECTORY=savename, SAVEDATA_BLOCKS=saveblocks)
+            sfo_ctx_patch_blocks(sfo_ctx, format, saveblocks, system_blocks)
+            resign(sfo_ctx, p.account_id)
+            sfo_ctx.patch_parameter("SAVEDATA_DIRECTORY", savename)
             title_id = obtainCUSA(sfo_ctx)
             await sfo_ctx_write(sfo_ctx, sfo_path)
 
@@ -150,11 +159,11 @@ class Createsave(TabBase):
             mount_location_new = MOUNT_LOCATION + "/" + rand_str
             location_to_scesys = mount_location_new + f"/{SCE_SYS_NAME}"
 
-            self.logger.info(f"Creating {savename} ({title_id}) ({saveblocks} blocks) ({p}).")
+            self.logger.info(f"Creating `{savename}` ({title_id}) ({total_blocks} total blocks) ({p}).")
             save.append(temp_savename)
             if has_bin:
                 save.append(temp_savename + ".bin")
-            await C1socket.socket_createsave(PS_UPLOADDIR, temp_savename, saveblocks)
+            await C1socket.socket_createsave(PS_UPLOADDIR, temp_savename, saveblocks, system_blocks, format)
 
             mount_paths.append(mount_location_new)
             await C1ftp.make1(mount_location_new)
@@ -195,8 +204,8 @@ class Createsave(TabBase):
             return
 
         await cleanup(C1ftp, workspace_folders, save, mount_paths)
-        self.logger.info(f"Created {savename} ({title_id}) ({saveblocks} blocks) ({p}).")
-        self.logger.info(f"Save can be found at ```{out_folder}```.")
+        self.logger.info(f"Created `{savename}` ({title_id}) ({total_blocks} total blocks) ({p}).")
+        self.logger.info(f"Save can be found at `{out_folder}`.")
         self.logger.info("Done!")
         self.enable_buttons()
 
@@ -205,6 +214,7 @@ class Createsave(TabBase):
         self.savename.disable()
         self.saveblocks.disable()
         self.savesize_mb.disable()
+        self.system_blocks_checkbox.disable()
         self.ignore_secondlayer_checks_checkbox.disable()
 
     def enable_buttons(self) -> None:
@@ -212,5 +222,6 @@ class Createsave(TabBase):
         self.savename.enable()
         self.saveblocks.enable()
         self.savesize_mb.enable()
+        self.system_blocks_checkbox.enable()
         self.ignore_secondlayer_checks_checkbox.enable()
 

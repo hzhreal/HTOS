@@ -93,7 +93,7 @@ class SocketPS:
         response = await self._send_req(payload, self.semaphore_alt)
         return str(response["keyset"])
 
-    async def socket_createsave(self, folder: str, savename: str, blocks: int, format: str) -> None:
+    async def socket_createsave(self, folder: str, savename: str, blocks: int, system_blocks: int, format: str) -> None:
         x = {
             "saveName": savename,
             "sourceFolder": folder,
@@ -101,6 +101,7 @@ class SocketPS:
         }
         if CECIE_PS5:
             x["ppr"] = format == "ppr"
+            x["systemBlocks"] = system_blocks
         payload = self._make_payload(
             "rtCreateSave",
             "create",
