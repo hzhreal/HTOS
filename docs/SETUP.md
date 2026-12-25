@@ -5,7 +5,7 @@ If you want to set up the bot, then you need to do both.
 
 ## Prerequisites
 * A jailbroken PS4 running at least GoldHEN v2.4b14 (for the updated FTP server) to accept PS4 saves.
-* Or a jailbroken PS5 running [elfldr](https://github.com/ps5-payload-dev/elfldr) alongside a supported FTP server to accept both PS4 and PS5 saves.
+* Or a jailbroken PS5 running [elfldr](https://github.com/ps5-payload-dev/elfldr) alongside [ftpsrv](https://github.com/ps5-payload-dev/ftpsrv) to accept both PS4 and PS5 saves.
 
 ## Minimal setup
 For PS4, you can install the [cecie-pkg](https://github.com/hzhreal/cecie.nim/releases/latest),
