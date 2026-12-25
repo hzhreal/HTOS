@@ -1,5 +1,4 @@
 import discord
-import asyncio
 import os
 import aiofiles.os
 from discord.ext import commands

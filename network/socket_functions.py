@@ -1,5 +1,5 @@
 import asyncio
-import orjson
+import json
 from typing import Any
 
 from network.exceptions import SocketError
@@ -39,7 +39,7 @@ class SocketPS:
                 await writer.wait_closed()
 
         logger.info(response)
-        response: Res = orjson.loads(response)
+        response: Res = json.loads(response)
         self._check_res_error(response)
         return response
 
@@ -52,7 +52,7 @@ class SocketPS:
         x = {"RequestType": request_type}
         if params_name and params:
             x[params_name] = params
-        return orjson.dumps(x) + b"\r\n"
+        return json.dumps(x).encode() + b"\r\n"
 
     async def test_connection(self) -> None:
         writer = None
@@ -116,7 +116,7 @@ class SocketPS:
             {"sealedKey": list(sealed_key)}
         )
         response = await self._send_req(payload, self.semaphore_alt)
-        return bytes(orjson.loads(response["json"]))
+        return bytes(json.loads(response["json"]))
 
 C1socket = SocketPS(IP, PORT_CECIE)
 
