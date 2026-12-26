@@ -183,7 +183,8 @@ class Createsave(TabBase):
 
             # make paths for save
             out_folder = os.path.join(self.out_folder, rand_str)
-            save_dirs = os.path.join(out_folder, sfo_format_get_console(format), "SAVEDATA", p.account_id, title_id)
+            console = sfo_format_get_console(format)
+            save_dirs = os.path.join(out_folder, console, "SAVEDATA", p.account_id, title_id)
             await makedirs(save_dirs)
 
             # download save at real filename path
@@ -191,7 +192,8 @@ class Createsave(TabBase):
             await C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename, savepath),
             if has_bin:
                 await C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename + ".bin", savepath + ".bin")
-            await fix_pfs_auth_code_info(savepath)
+            if console == "PS4":
+                await fix_pfs_auth_code_info(savepath)
         except (SocketError, FTPError, OrbisError, OSError) as e:
             await cleanup(C1ftp, workspace_folders, save, mount_paths)
             self.logger.error(f"`{str(e)}` Stopping...")

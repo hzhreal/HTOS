@@ -213,7 +213,8 @@ class CreateSave(commands.Cog):
             await task_handler(d_ctx, tasks, [])
 
             # make paths for save
-            save_dirs = os.path.join(newDOWNLOAD_ENCRYPTED, sfo_format_get_console(format), "SAVEDATA", user_id, title_id)
+            console = sfo_format_get_console(format)
+            save_dirs = os.path.join(newDOWNLOAD_ENCRYPTED, console, "SAVEDATA", user_id, title_id)
             await aiofiles.os.makedirs(save_dirs)
 
             # download save at real filename path
@@ -222,7 +223,8 @@ class CreateSave(commands.Cog):
             if has_bin:
                 tasks.append(lambda: C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename + ".bin", savepath + ".bin"))
             await task_handler(d_ctx, tasks, [])
-            await fix_pfs_auth_code_info(savepath)
+            if console == "PS4":
+                await fix_pfs_auth_code_info(savepath)
         except (SocketError, FTPError, OSError, OrbisError, TaskCancelledError, CryptoError) as e:
             status = "expected"
             if isinstance(e, OSError) and e.errno in CON_FAIL:

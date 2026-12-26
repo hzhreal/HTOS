@@ -112,6 +112,7 @@ class SaveFile:
             self.sfo_ctx = await sfo_ctx_create(self.batch.fInstance.sfo_file_path)
         if self.title_id is None:
             self.title_id = obtainCUSA(self.sfo_ctx)
+        format = sfo_ctx_get_format(self.sfo_ctx)
         resign(self.sfo_ctx, self.batch.user_id)
         if self.reregion_check:
             if self.ElementChoice.KEYSTONE in self.downloaded_sys_elements:
@@ -122,10 +123,11 @@ class SaveFile:
         await self.batch.sInstance.socket_update(self.batch.mount_location, self.savename_randstr)
         savepath = await self.batch.fInstance.dlencrypted_bulk(self.batch.user_id, self.save_randstr, self.title_id)
         if self.reregion_check:
-            sp = await extra_reregion_post(savepath, self.title_id, save_has_bin(self.save))
+            sp = await extra_reregion_post(savepath, self.title_id, sfo_format_has_bin(format))
             if sp:
                 savepath = sp
-        await fix_pfs_auth_code_info(savepath)
+        if sfo_format_get_console(format) == "PS4":
+            await fix_pfs_auth_code_info(savepath)
 
     async def download_sys_elements(self, elements: list[ElementChoice]) -> None:
         for element in elements:
@@ -352,7 +354,7 @@ def sfo_ctx_patch_blocks(ctx: SFOContext, format: str, savedata_blocks: int, sys
 def sfo_format_has_bin(format: str) -> bool:
     return format == "obs"
 
-def sfo_format_get_console(format: str) -> bool:
+def sfo_format_get_console(format: str) -> str:
     c = {
         "obs": "PS4",
         "ppr": "PS5"

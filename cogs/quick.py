@@ -345,7 +345,8 @@ class Quick(commands.Cog):
                     await aiofiles.os.mkdir(newUPLOAD_DECRYPTED)
 
                     # make paths for save
-                    save_dirs = os.path.join(newDOWNLOAD_ENCRYPTED, sfo_format_get_console(format), "SAVEDATA", user_id, title_id)
+                    console = sfo_format_get_console(format)
+                    save_dirs = os.path.join(newDOWNLOAD_ENCRYPTED, console, "SAVEDATA", user_id, title_id)
                     await aiofiles.os.makedirs(save_dirs, exist_ok=True)
 
                     # download save at real filename path
@@ -354,7 +355,8 @@ class Quick(commands.Cog):
                     if has_bin:
                         tasks.append(lambda: C1ftp.download_file_streamed(PS_UPLOADDIR + "/" + temp_savename + ".bin", savepath + ".bin"))
                     await task_handler(d_ctx, tasks, [])
-                    await fix_pfs_auth_code_info(savepath)
+                    if console == "PS4":
+                        await fix_pfs_auth_code_info(savepath)
                     j += 1
                 except (SocketError, FTPError, OSError, OrbisError, TaskCancelledError, FileError, CryptoError) as e:
                     status = "expected"
