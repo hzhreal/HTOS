@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import argparse
+import asyncio
 from nicegui import ui, app
 from app_core import models
 from app_core.profile_selector import ProfileSelector
@@ -56,7 +57,7 @@ if __name__ in {"__main__", "__mp_main__"}:
     args, _ = parser.parse_known_args()
     if args.ignore_startup:
         workspace_opt.ignore_startup = True
-    startup(workspace_opt, lite=True)
+    asyncio.run(startup(workspace_opt, lite=True))
 
     ui.run(root=initialize_tabs, reload=args.reload, native=True, dark=True, window_size=(1400, 800))
 

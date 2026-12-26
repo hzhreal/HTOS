@@ -12,9 +12,9 @@ import discord
 import aiofiles
 import aiofiles.os
 import aiohttp
+import aioftp
 import asyncio
 from dataclasses import dataclass
-from ftplib import FTP, error_perm
 from psnawp_api.core.psnawp_exceptions import PSNAWPNotFoundError, PSNAWPAuthenticationError
 
 from network.exceptions import FTPError
@@ -36,31 +36,7 @@ from utils.exceptions import InstanceError, WorkspaceError
 class WorkspaceOpt:
     ignore_startup: bool = False
 
-def delete_folder_contents_ftp_BLOCKING(ftp: FTP, folder_path: str) -> None:
-    """Blocking FTP function to delete folders, used in startup to cleanup."""
-    try:
-        ftp.cwd(folder_path)
-        items9 = ftp.mlsd()
-
-        for namew, attrs in items9:
-            if namew in [".", ".."]:
-                continue
-
-            if attrs["type"] == "dir":
-                delete_folder_contents_ftp_BLOCKING(ftp, namew)
-            else:
-                try:
-                    ftp.delete(namew)
-                except error_perm as e:
-                    logger.error(f"Permission error for {namew}: {e}")
-
-        ftp.cwd("..")
-        ftp.rmd(folder_path)
-        logger.info(f"Folder contents of '{folder_path}' deleted successfully.")
-    except error_perm as e:
-        logger.error(f"An error occurred: {e}")
-
-def startup(opt: WorkspaceOpt, lite: bool = False):
+async def startup(opt: WorkspaceOpt, lite: bool = False) -> None:
     """Makes sure everything exists and cleans up unnecessary files, used when starting up bot."""
     if opt.ignore_startup:
         return
@@ -72,34 +48,33 @@ def startup(opt: WorkspaceOpt, lite: bool = False):
 
     for path in FOLDERS:
         if not os.path.exists(path):
-            try: os.makedirs(path)
+            try:
+                os.makedirs(path)
             except:
                 print(f"Can not create essential folders, make sure they are created!\n{', '.join(FOLDERS)}")
-                sys.exit()
+                sys.exit(1)
         else:
             if path != STORED_SAVES_FOLDER:
                 shutil.rmtree(path)
 
-                try: os.makedirs(path)
+                try:
+                    os.makedirs(path)
                 except:
                     print(f"Can not create essential folders, make sure they are created!\n{', '.join(FOLDERS)}")
-                    sys.exit()
+                    sys.exit(1)
 
-    with FTP() as ftp:
-        try:
-            ftp.connect(IP, PORT_FTP, timeout=10)
-            ftp.login()
-            try:
-                ftp.mkd(MOUNT_LOCATION)
-                ftp.mkd(PS_UPLOADDIR)
-            except: pass
-            delete_folder_contents_ftp_BLOCKING(ftp, MOUNT_LOCATION)
-            delete_folder_contents_ftp_BLOCKING(ftp, PS_UPLOADDIR)
-            ftp.mkd(MOUNT_LOCATION)
-            ftp.mkd(PS_UPLOADDIR)
-            ftp.quit()
-        except:
-            pass
+    FTP_FOLDERS = [MOUNT_LOCATION, PS_UPLOADDIR]
+    try:
+        async with aioftp.Client.context(
+            IP, PORT_FTP, connection_timeout=10, path_timeout=30, socket_timeout=30
+        ) as ftp:
+            for folder in FTP_FOLDERS:
+                if not await ftp.exists(folder):
+                    continue
+                await ftp.remove(folder)
+                await ftp.make_directory(folder)
+    except:
+        pass
 
     verify_titleids()
 
@@ -156,7 +131,7 @@ def startup(opt: WorkspaceOpt, lite: bool = False):
     except sqlite3.Error as e:
         print(f"Error creating databases: {e}\nExiting...")
         logger.error(f"Error creating databases: {e}")
-        sys.exit()
+        sys.exit(1)
 
 async def cleanup(
           fInstance: FTPps,
@@ -206,14 +181,14 @@ async def cleanup_simple(clean_list: list[str] | None) -> None:
 
 def init_workspace() -> tuple[str, str, str, str, str, str, str]:
     """Obtains the local paths for an user, used when initializing a command that needs the local filesystem."""
-    randomString = generate_random_string(RANDOMSTRING_LENGTH)
-    newUPLOAD_ENCRYPTED = os.path.join(UPLOAD_ENCRYPTED, randomString)
-    newUPLOAD_DECRYPTED = os.path.join(UPLOAD_DECRYPTED, randomString)
-    newDOWNLOAD_ENCRYPTED = os.path.join(DOWNLOAD_ENCRYPTED, randomString)
-    newPNG_PATH = os.path.join(PNG_PATH, randomString)
-    newPARAM_PATH = os.path.join(PARAM_PATH, randomString)
-    newDOWNLOAD_DECRYPTED = os.path.join(DOWNLOAD_DECRYPTED, randomString)
-    newKEYSTONE_PATH = os.path.join(KEYSTONE_PATH, randomString)
+    rand_str = generate_random_string(RANDOMSTRING_LENGTH)
+    newUPLOAD_ENCRYPTED = os.path.join(UPLOAD_ENCRYPTED, rand_str)
+    newUPLOAD_DECRYPTED = os.path.join(UPLOAD_DECRYPTED, rand_str)
+    newDOWNLOAD_ENCRYPTED = os.path.join(DOWNLOAD_ENCRYPTED, rand_str)
+    newPNG_PATH = os.path.join(PNG_PATH, rand_str)
+    newPARAM_PATH = os.path.join(PARAM_PATH, rand_str)
+    newDOWNLOAD_DECRYPTED = os.path.join(DOWNLOAD_DECRYPTED, rand_str)
+    newKEYSTONE_PATH = os.path.join(KEYSTONE_PATH, rand_str)
 
     return newUPLOAD_ENCRYPTED, newUPLOAD_DECRYPTED, newDOWNLOAD_ENCRYPTED, newPNG_PATH, newPARAM_PATH, newDOWNLOAD_DECRYPTED, newKEYSTONE_PATH
 

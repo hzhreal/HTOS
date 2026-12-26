@@ -18,7 +18,7 @@ workspace_opt = WorkspaceOpt()
 
 @bot.event
 async def on_ready() -> None:
-    startup(workspace_opt)
+    await startup(workspace_opt)
     await check_version()
     bot.add_view(ThreadButton()) # make view persistent
     if gdapi.is_available():
