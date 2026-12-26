@@ -70,6 +70,7 @@ async def startup(opt: WorkspaceOpt, lite: bool = False) -> None:
         ) as ftp:
             for folder in FTP_FOLDERS:
                 if not await ftp.exists(folder):
+                    await ftp.make_directory(folder)
                     continue
                 await ftp.remove(folder)
                 await ftp.make_directory(folder)
