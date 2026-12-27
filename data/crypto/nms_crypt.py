@@ -89,7 +89,8 @@ class Crypt_NMS:
                     decomp = lz4.block.decompress(comp, uncompressed_size=decompsize)
                 except lz4.block.LZ4BlockError:
                     raise CryptoError("Invalid save!")
-                assert len(decomp) == decompsize
+                if len(decomp) != decompsize:
+                    raise CryptoError("Invalid save!")
                 await self.w_stream.write(decomp)
                 size += decompsize
 
