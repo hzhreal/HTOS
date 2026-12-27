@@ -205,7 +205,7 @@ class CustomCrypto:
     async def find(self, d: bytes | bytearray, start_off: int = 0, end_off: int = -1) -> int:
         if end_off < 0:
             end_off = self.size
-        if not (start_off < end_off <= self.size):
+        if not (0 <= start_off < end_off <= self.size):
             return -1
 
         # let c_0 be a chunk
@@ -247,7 +247,7 @@ class CustomCrypto:
     async def find_all(self, ds: list[bytes], max_outs: int, start_off: int = 0, end_off: int = -1) -> list[tuple[int, bytes]]:
         if end_off < 0:
             end_off = self.size
-        if not (start_off < end_off <= self.size):
+        if not (0 <= start_off < end_off <= self.size):
             return []
 
         d_len = max(map(len, ds))
@@ -281,7 +281,7 @@ class CustomCrypto:
     async def rfind(self, d: bytes | bytearray, start_off: int = 0, end_off: int = -1) -> int:
         if end_off < 0:
             end_off = self.size
-        if not (start_off < end_off <= self.size):
+        if not (0 <= start_off < end_off <= self.size):
             return -1
 
         d_len = len(d)
@@ -311,7 +311,7 @@ class CustomCrypto:
         assert not self.in_place
         if end_off < 0:
             end_off = self.size
-        if not start_off < end_off <= self.size:
+        if not 0 <= start_off <= end_off <= self.size:
             raise CryptoError("Invalid!")
 
         await self.r_stream.seek(start_off)
