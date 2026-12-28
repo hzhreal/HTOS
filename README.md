@@ -45,6 +45,7 @@ Certain games need to have an extra implementation for it to work out of the box
 | Ghost of Tsushima (PS4)                                  | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
 | Goat Simulator 3 (PS4)                                   | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
 | Grand Theft Auto V (PS4)                                 | :white_check_mark:  | :white_check_mark:                      | :large_blue_circle: | :white_circle:          |
+| Grand Theft Auto VI (PS5)                                | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
 | GreedFall (PS4)                                          | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
 | Injustice: Gods Among Us: Ultimate Edition (PS4)         | :white_circle:      | :white_circle:                          | :black_circle:      | :white_check_mark:      |
 | JoJo's Bizarre Adventure: All-Star Battle R (PS4)        | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
@@ -155,6 +156,7 @@ That is, if you want to make modifications to the savegame without corrupting it
 * [Alfizari](https://github.com/alfizari)
 * [Alfizari](https://github.com/alfizari): [Castle-Crashers-Remastered-Save-Decrypt-PS4](https://github.com/alfizari/Castle-Crashers-Remastered-Save-Decrypt-PS4)
 * [Alfizari](https://github.com/alfizari): [Dark-Souls-Remastered-Save-decrypt-PS4](https://github.com/alfizari/Dark-Souls-Remastered-Save-decrypt-PS4)
+* [Alfizari](https://github.com/alfizari): [GTA-6-Save-decrypt](https://github.com/alfizari/GTA-6-Save-decrypt)
 * [Alfizari](https://github.com/alfizari): [Monster-Hunter-World-Save-Decrypt-PS4](https://github.com/alfizari/Monster-Hunter-World-Save-Decrypt-PS4)
 * [AxrzZ](https://github.com/AxrzZ)
 * [Batang](https://github.com/B-a-t-a-n-g)
