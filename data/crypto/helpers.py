@@ -22,7 +22,7 @@ from utils.constants import (
     DOA5_LR_TITLEID, RE6_TITLEID, MEARTH_SOM_TITLEID, MEARTH_SOW_TITLEID, GS3_TITLEID, JFORCE_TITLEID, BALATRO_TITLEID, WWE_2K25_TITLEID,
     BO1_TITLEID, BO2_TITLEID, JOJO_ASBR_TITLEID, KCD1_TITLEID, TSUSHIMA_TITLEID, DC_UNIVERSE_TITLEID, GREEDFALL_TITLEID, EVIL_WITHIN_TITLEID,
     STAR_OCEAN_TITLEID, DOA6_TITLEID, LEGO_MSH_TITLEID, SW4_TITLEID, SW4_2_TITLEID, SW_SOS_TITLEID, PD2_TITLEID, SW4_E_TITLEID, INJUSTICE_TITLEID,
-    GTAVI_TITLEID
+    GTAVI_TITLEID, DL_TB_TITLEID
 )
 from utils.embeds import embdecTimeout, embdecFormat, embErrdec
 from utils.extras import generate_random_string
@@ -310,7 +310,7 @@ async def extra_decrypt(
         await d_ctx.msg.edit(embed=emb, view=CryptChoiceButton("DL1"))
         await helper.await_done()
 
-    elif title_id in DL2_TITLEID:
+    elif title_id in frozenset.union(DL2_TITLEID, DL_TB_TITLEID):
         if choice is not None:
             if choice:
                 try:
@@ -792,7 +792,7 @@ async def extra_import(title_id: str, folderpath: str, savepairname: str) -> Non
         elif title_id in DL1_TITLEID:
             await Crypto.DL.check_enc_ps(folderpath, "DL1")
 
-        elif title_id in DL2_TITLEID:
+        elif title_id in frozenset.union(DL2_TITLEID, DL_TB_TITLEID):
             await Crypto.DL2.check_enc_ps(folderpath)
 
         elif title_id in RGG_TITLEID:

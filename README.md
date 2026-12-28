@@ -40,6 +40,7 @@ Certain games need to have an extra implementation for it to work out of the box
 | Digimon World: Next Order (PS4)                          | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
 | Dying Light 1 (PS4)                                      | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
 | Dying Light 2 (PS4)                                      | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
+| Dying Light: The Beast (PS5)                             | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
 | Far Cry 5 (PS4)                                          | :large_blue_circle: | :white_circle:                          | :black_circle:      | :white_circle:          |
 | FINAL FANTASY I-VI Pixel Remaster (PS4)                  | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
 | Ghost of Tsushima (PS4)                                  | :white_check_mark:  | :white_circle:                          | :black_circle:      | :white_circle:          |
