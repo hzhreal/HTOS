@@ -1,5 +1,6 @@
 import struct
-from typing import Sequence, Literal
+from collections.abc import Sequence
+from typing import Literal
 
 S = (
     7, 12, 17, 22,  7, 12, 17, 22,  7, 12, 17, 22,  7, 12, 17, 22,
@@ -44,6 +45,7 @@ class MD5:
         D0: int = D0,
         MASK: int = 0xFF_FF_FF_FF,
         endianness: Literal["little", "big", "None"] = "little",
+        length: int = 0,
         data: bytes | bytearray | None = None
     ) -> None:
         self._S = S
@@ -60,7 +62,7 @@ class MD5:
         }[endianness]
 
         self._chunk = bytearray()
-        self._length = 0
+        self._length = length
 
         if data is not None:
             self.update(data)
@@ -108,20 +110,21 @@ class MD5:
 
     def update(self, data: bytes | bytearray) -> None:
         self._chunk.extend(data)
-        self._length = (self._length + len(data) * 8) & 0xFF_FF_FF_FF_FF_FF_FF_FF
+        self._length = (self._length + len(data)) & 0xFF_FF_FF_FF_FF_FF_FF_FF
 
         self._process()
 
-    def digest(self) -> None:
+    def digest(self) -> bytes:
         # we do the pre-processing part now since we are at the end of the stream
+        l = (self._length * 8) & 0xFF_FF_FF_FF_FF_FF_FF_FF
         self._chunk.append(0b10000000)
         r = len(self._chunk) & 0x3F # % 64
         if r > 56:
             p = (64 - r) + 56
-        else :
+        else:
             p = 56 - r
         self._chunk.extend(bytes(p))
-        self._chunk.extend(struct.pack(self._fmt + "Q", self._length))
+        self._chunk.extend(struct.pack(self._fmt + "Q", l))
 
         self._process()
         return struct.pack(

@@ -14,6 +14,7 @@ from types import TracebackType
 from data.crypto.algorithms.jhash.lookup2 import JHashLookup2
 from data.crypto.algorithms.rijndael.rijndael import Rijndael
 from data.crypto.algorithms.md5.md5 import MD5
+from data.crypto.algorithms.sha256.sha256 import SHA256
 
 from data.crypto.exceptions import CryptoError
 
@@ -37,7 +38,7 @@ class CustomCryptoCtx:
         self.attr = attr
 
 class CustomCrypto:
-    CHUNKSIZE = mb_to_bytes(1)
+    CHUNKSIZE = mb_to_bytes(2)
     SAVESIZE_MAX = mb_to_bytes(25) # some implementations are in pure python, can be too slow
     MAX_FILES_MOUNTPOINT = 20 # same reason as above
     AES = AES
@@ -52,6 +53,7 @@ class CustomCrypto:
     JHashLookup2 = JHashLookup2
     Rijndael = Rijndael
     MD5 = MD5
+    SHA256 = SHA256
 
     def __init__(
         self,
@@ -143,6 +145,10 @@ class CustomCrypto:
 
     async def ext_read(self, off: int, n: int) -> bytes:
         assert n <= self.CHUNKSIZE
+        if off < 0:
+            raise CryptoError("Invalid!")
+        if n < 0:
+            raise CryptoError("Invalid!")
         await self.r_stream.seek(off)
         r = await self.r_stream.read(n)
         if len(r) != n:
@@ -732,6 +738,10 @@ class CustomCrypto:
 
     def create_ctx_sha1(self) -> int:
         update_obj = hashlib.sha1()
+        return self._create_ctx(update_obj)
+
+    def create_ctx_sha256_any(self, **kwargs) -> int:
+        update_obj = SHA256(**kwargs)
         return self._create_ctx(update_obj)
 
     def create_ctx_hmac(self, key: bytes | bytearray, digestmod: hmac._DigestMod) -> int:

@@ -12,7 +12,7 @@ if __name__ == "__main__":
     m = {
         b"The quick brown fox jumps over the lazy dog": bytes.fromhex("9E107D9D372BB6826BD81D3542A419D6"),
         b"The quick brown fox jumps over the lazy dog.": bytes.fromhex("E4D909C290D0FB1CA068FFADDF22CBD0"),
-        b"": bytes.fromhex("D41D8CD98F00B204E9800998ECF8427E"),
+        b"": bytes.fromhex("D41D8CD98F00B204E9800998ECF8427E")
     }
     for preimage, digest in m.items():
         h = MD5(data=preimage).digest()
