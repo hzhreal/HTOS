@@ -51,66 +51,66 @@ class Crypt_Rstar:
         def __init__(self, filepath: str) -> None:
             super().__init__(filepath)
 
-        class jooat:
+        class joaat:
             def __init__(self, seed: uint32 = uint32(0x3FAC7125, "big", const=True)) -> None:
-                self.jooat = uint32(seed.value, seed.ENDIANNESS)
+                self.joaat = uint32(seed.value, seed.ENDIANNESS)
 
             def update(self, chunk: bytes | bytearray) -> None:
                 assert len(chunk) <= CC.CHUNKSIZE
 
                 for byte in chunk:
                     char = int8(byte).value
-                    self.jooat.value += char
-                    self.jooat.value += (self.jooat.value << 10)
-                    self.jooat.value ^= (self.jooat.value >> 6)
+                    self.joaat.value += char
+                    self.joaat.value += (self.joaat.value << 10)
+                    self.joaat.value ^= (self.joaat.value >> 6)
 
             def digest(self) -> bytes:
-                self.jooat.value += (self.jooat.value << 3)
-                self.jooat.value ^= (self.jooat.value >> 11)
-                self.jooat.value += (self.jooat.value << 15)
-                return self.jooat.as_bytes
+                self.joaat.value += (self.joaat.value << 3)
+                self.joaat.value ^= (self.joaat.value >> 11)
+                self.joaat.value += (self.joaat.value << 15)
+                return self.joaat.as_bytes
 
-        def create_ctx_jooat(self, seed: uint32 = uint32(0x3FAC7125, "big")) -> int:
-            update_obj = Crypt_Rstar.Rstar.jooat(seed)
+        def create_ctx_joaat(self, seed: uint32 = uint32(0x3FAC7125, "big")) -> int:
+            update_obj = Crypt_Rstar.Rstar.joaat(seed)
             return self._create_ctx(update_obj)
 
         async def fix_title_chks(self) -> None:
             """GTA V PS4 & PC, RDR2 PS4"""
-            jooat = Crypt_Rstar.Rstar.jooat(uint32(0, "big"))
+            joaat = Crypt_Rstar.Rstar.joaat(uint32(0, "big"))
 
-            # title seed is jooat of iv with initial seed of 0
+            # title seed is joaat of iv with initial seed of 0
             await self.r_stream.seek(0)
             iv = bytearray(await self.r_stream.read(4)) # normally 00 00 00 01 (gta), 00 00 00 04 (rdr2)
             self.ES32(iv)
-            jooat.update(iv)
-            jooat.digest()
+            joaat.update(iv)
+            joaat.digest()
 
             # read title and fix checksum
             title = await self.r_stream.read(0x100)
-            jooat.update(title)
-            jooat.digest()
+            joaat.update(title)
+            joaat.digest()
             await self.w_stream.seek(4 + 0x100)
-            await self.w_stream.write(jooat.jooat.as_bytes)
+            await self.w_stream.write(joaat.joaat.as_bytes)
 
         async def fix_date_chks(self) -> None:
             """RDR2 PC"""
-            jooat = Crypt_Rstar.Rstar.jooat(uint32(0, "big"))
+            joaat = Crypt_Rstar.Rstar.joaat(uint32(0, "big"))
 
-            # data seed is jooat of iv with initial seed of 0
+            # data seed is joaat of iv with initial seed of 0
             await self.r_stream.seek(0)
             iv = bytearray(await self.r_stream.read(4)) # normally 00 00 00 04
             self.ES32(iv)
-            jooat.update(iv)
-            jooat.digest()
+            joaat.update(iv)
+            joaat.digest()
 
             # read date and fix checksum
             await self.r_stream.seek(0x104)
             date = bytearray(await self.r_stream.read(8))
             self.ES32(date)
-            jooat.update(date)
-            jooat.digest()
+            joaat.update(date)
+            joaat.digest()
             await self.w_stream.seek(0x104 + 8)
-            await self.w_stream.write(jooat.jooat.as_bytes)
+            await self.w_stream.write(joaat.joaat.as_bytes)
 
     @staticmethod
     async def decrypt_file(filepath: str, start_off: int) -> None:
@@ -148,7 +148,7 @@ class Crypt_Rstar:
             header_size = uint32(0x14, "big", const=True)
             s = b"CHKS" + header_size.as_bytes
             while True:
-                jooat = cc.create_ctx_jooat()
+                joaat = cc.create_ctx_joaat()
                 chks_off = await cc.find(s, ptr)
                 if chks_off == -1:
                     break
@@ -163,9 +163,9 @@ class Crypt_Rstar:
                 await cc.w_stream.write(bytes([0] * (4 + 4)))
 
                 chks_start_off = chks_off - data_size.value + header_size.value
-                await cc.checksum(jooat, chks_start_off, chks_start_off + data_size.value)
-                await cc.write_checksum(jooat, chks_off + (4 + 4 + 4))
-                cc.delete_ctx(jooat)
+                await cc.checksum(joaat, chks_start_off, chks_start_off + data_size.value)
+                await cc.write_checksum(joaat, chks_off + (4 + 4 + 4))
+                cc.delete_ctx(joaat)
 
                 await cc.w_stream.seek(chks_off + 8)
                 await cc.w_stream.write(data_size.as_bytes)
