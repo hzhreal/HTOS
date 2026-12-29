@@ -396,7 +396,7 @@ embencComplete.set_footer(text=Embed_t.DEFAULT_FOOTER.value)
 
 keyset_emb = discord.Embed(
     title="Success",
-    description="Max keyset: {keyset}\nMax firmware: {fw}",
+    description="Max keyset (inclusive): {keyset}\nMax firmware (exclusive): {fw}",
     color=Color.DEFAULT.value
 )
 keyset_emb.set_footer(text=Embed_t.DEFAULT_FOOTER.value)

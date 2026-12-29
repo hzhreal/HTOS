@@ -217,10 +217,12 @@ async def save_get_from_path(p: str | list[str]) -> list[Save]:
     return out
 
 def keyset_str(keyset: str) -> str:
+    # cecie pkg
     keyset = keyset.split(" ")
     if len(keyset) == 1:
         return "sealedkey=1 (PS4)"
 
+    # cecie payload
     names = ("PS4", "PS5")
     keyset = batched(keyset, 2, strict=True)
     s = ""
@@ -232,6 +234,7 @@ def keyset_str(keyset: str) -> str:
     return s
 
 def keyset_to_max_fw(keyset: str) -> str:
+    # cecie pkg
     fws = (
         "1.00",
         "4.50",
@@ -255,10 +258,28 @@ def keyset_to_max_fw(keyset: str) -> str:
             max_fw = fws[keyset]
         return f"{max_fw} (PS4)"
 
+    # cecie payload
+    m = (
+        {
+            (1, 1): (2, 1),
+            (2, 1): (3, 2),
+            (3, 2): (4, 3),
+            (4, 3): (5, 4),
+            (5, 4): (6, 5),
+            (6, 5): (7, 6),
+            (7, 6): (8, 7),
+            (8, 7): (9, 8),
+            (9, 8): (10, 9),
+            (10, 9): (-1, -1)
+        },
+        {
+            (1, 1): (-1, -1)
+        }
+    )
     fws = (
         {
             "NAME": "PS4",
-            (0, 0): "0.00",
+            (0, 0): "None",
             (1, 1): "1.00",
             (2, 1): "4.50",
             (3, 2): "4.70",
@@ -272,26 +293,26 @@ def keyset_to_max_fw(keyset: str) -> str:
         },
         {
             "NAME": "PS5",
-            (0, 0): "0.00",
+            (0, 0): "None",
             (1, 1): "1.00"
         }
-    )
-    max_fws = tuple(
-        max((fw for k, fw in d.items() if k != "NAME"), key=float)
-        for d in fws
     )
 
     keyset = batched(keyset, 2, strict=True)
     s = ""
     for i, (sk, sd) in enumerate(keyset):
         name = fws[i]["NAME"]
-        max_fw = max_fws[i]
         sk = int(sk)
         sd = int(sd)
 
-        fw = fws[i].get((sk, sd), "?")
-        if fw == max_fw:
-            fw = "Any"
+        ks = (sk, sd)
+        fw = fws[i].get(ks, "?")
+        if fw not in ("?", "None"):
+            next_ks = m[i][ks]
+            if next_ks == (-1, -1):
+                fw = "Any"
+            else:
+                fw = fws[i][next_ks]
         if s:
             s += ", "
         s += f"{fw} {name}"
