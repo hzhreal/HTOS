@@ -9,7 +9,7 @@ from discord.ext import commands
 from psnawp_api import PSNAWP
 from utils.conversions import gb_to_bytes, mb_to_bytes, minutes_to_seconds, hours_to_seconds
 
-VERSION = "v4.0.0"
+VERSION = "v4.0.1"
 
 # LOGGER
 def setup_logger(path: str, logger_type: str, level: str) -> logging.Logger:

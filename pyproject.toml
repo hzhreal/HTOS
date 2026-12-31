@@ -1,7 +1,7 @@
 [project]
 name = "HTOS"
-version = "4.0.0"
-description = "A discord bot and app with tons of functionalities that can handle PS4 saves using a jailbroken PS4."
+version = "4.0.1"
+description = "A Discord bot and app to manage external PS4 or both PS4 and PS5 saves using a jailbroken PS4 or PS5, respectively."
 readme = "README.md"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.13"
