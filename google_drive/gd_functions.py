@@ -51,6 +51,7 @@ class GDapi:
     TOTAL_SIZE_LIMIT = gb_to_bytes(2)
     MAX_USER_NESTING = 100 # how deep a user can go when uploading files to create a save with
     MAX_FILES_IN_DIR = MAX_FILES
+    MAX_ENTRIES = MAX_FILES + 100
     UPLOAD_CHUNKSIZE = GENERAL_CHUNKSIZE
     UPLOAD_CHUNK_TIMEOUT = aiohttp.ClientTimeout(
         total=minutes_to_seconds(10),
@@ -62,14 +63,6 @@ class GDapi:
 
     def __init__(self) -> None:
         assert self.UPLOAD_CHUNKSIZE % (256 * 1024) == 0
-
-        if self.MAX_FILES_IN_DIR < 1000:
-           self.pagesizes = [self.MAX_FILES_IN_DIR]
-        else:
-            q, r = divmod(self.MAX_FILES_IN_DIR, 1000)
-            self.pagesizes = [1000 for _ in range(q)]
-            self.pagesizes.append(r)
-
         self.creds:        dict[str, Any]    | None = None
         self.account_type: GDapi.AccountType | None = None
 
@@ -267,9 +260,10 @@ class GDapi:
               max_files: int,
               sys_files: bool = False,
               cur_nesting: int = 0,
+              entry_cnt: int = 0,
               rel_path: str | None = None,
               files: list[dict[str, str | int]] | None = None
-            ) -> tuple[list[dict[str, str | int]], int]:
+            ) -> tuple[list[dict[str, str | int]], int, int]:
         creds = self.is_available_check()
 
         if files is None:
@@ -286,23 +280,25 @@ class GDapi:
         async with Aiogoogle(**creds) as aiogoogle:
             drive_v3 = await aiogoogle.discover("drive", "v3")
 
-            for pagesize in self.pagesizes:
+            for _ in range(self.MAX_FILES_IN_DIR // 1000 + 20):
                 req = drive_v3.files.list(
                     q=f"'{folder_id}' in parents and trashed=false",
                     fields="files(name, id, size, mimeType), nextPageToken",
-                    pageSize=pagesize,
+                    pageSize=1000,
                     pageToken=next_page_token
                 )
 
                 res = await self.send_req(aiogoogle, req)
-
                 entries.extend(res.get("files", []))
+
+                if len(entries) > self.MAX_FILES_IN_DIR:
+                    raise FileError(f"Maximum entries in one directory is {self.MAX_FILES_IN_DIR}!")
+
                 next_page_token = res.get("nextPageToken")
                 if not next_page_token:
                     break
-
-        if next_page_token:
-            raise FileError("Maximum entries has been exceeded!")
+            else:
+                raise GDapiError("Unexpected error when listing dir!")
 
         for file_info in entries:
             mimetype = file_info["mimeType"]
@@ -317,6 +313,9 @@ class GDapi:
                     continue
                 if any(c in folder_name for c in ("/", "\\")):
                     raise FileError("Folder name has invalid characters!")
+                entry_cnt += 1
+                if entry_cnt > self.MAX_ENTRIES:
+                    raise FileError(f"Maximum total entries is {self.MAX_ENTRIES}!")
 
                 if rel_path is not None:
                     sub_rel_path = os.path.join(rel_path, folder_name)
@@ -324,9 +323,9 @@ class GDapi:
                     sub_rel_path = folder_name
                 sub_rel_path = os.path.normpath(sub_rel_path)
 
-                _, sub_size = await self.list_dir(
+                _, sub_size, entry_cnt = await self.list_dir(
                     sub_folder_id, max_files, sys_files,
-                    cur_nesting + 1, sub_rel_path, files
+                    cur_nesting + 1, entry_cnt, sub_rel_path, files
                 )
                 total_filesize += sub_size
             else:
@@ -336,6 +335,9 @@ class GDapi:
                     continue
                 if any(c in file_name for c in ("/", "\\")):
                     raise FileError("File name has invalid characters!")
+                entry_cnt += 1
+                if entry_cnt > self.MAX_ENTRIES:
+                    raise FileError(f"Maximum total entries is {self.MAX_ENTRIES}!")
 
                 if rel_path is not None:
                     file_path = os.path.join(rel_path, file_name)
@@ -349,7 +351,7 @@ class GDapi:
                 files.append(file_data)
                 total_filesize += file_size
 
-        return files, total_filesize
+        return files, total_filesize, entry_cnt
 
     async def list_drive(self) -> list[dict[str, str]]:
         """List all files within the bot's dedicated folder only."""
@@ -599,7 +601,7 @@ class GDapi:
         if ps_save_pair_upload:
             allow_duplicates = True
 
-        files, total_filesize = await self.list_dir(folder_id, max_files, sys_files)
+        files, total_filesize, _ = await self.list_dir(folder_id, max_files, sys_files)
         uploaded_file_paths = []
         if len(files) == 0:
             raise FileError("Invalid files uploaded, or no files found!")
@@ -697,7 +699,7 @@ class GDapi:
         creds = self.is_available_check()
         from utils.helpers import embed_edit
 
-        files, total_filesize = await self.list_dir(folder_id, max_files)
+        files, total_filesize, _ = await self.list_dir(folder_id, max_files)
         if len(files) == 0:
             raise FileError("Invalid files uploaded, or no files found!")
         elif total_filesize > self.TOTAL_SIZE_LIMIT:
