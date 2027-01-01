@@ -195,7 +195,7 @@ async def save_get_from_path(p: str | list[str]) -> list[Save]:
         if not await aiofiles.os.path.isfile(sp):
             continue
         size = await aiofiles.os.path.getsize(sp)
-        if size < 1024:
+        if size < 1440:
             continue
         async with aiofiles.open(sp, "rb") as pfs:
             ver = struct.unpack("<Q", await pfs.read(8))[0]
