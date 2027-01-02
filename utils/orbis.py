@@ -603,10 +603,14 @@ def compute_saveblocks(total_folder_size: int, entry_count: int, format: str) ->
 
     return bytes_to_saveblocks(n, format) + m
 
-def compute_total_blocks(savedata_blocks: int, system_blocks: int) -> int:
+def compute_total_blocks(format: str, savedata_blocks: int, system_blocks: int, override: bool = False) -> int:
     b = savedata_blocks
-    if system_blocks != 0:
-        b += savedata_blocks
+    if format == "ppr" and system_blocks != 0:
+        if override:
+            x = system_blocks
+        else:
+            x = savedata_blocks
+        b += x
     return b
 
 def compute_system_blocks(total_blocks: int, savedata_blocks: int) -> int:

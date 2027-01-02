@@ -88,8 +88,10 @@ then obtains the keystone file and prompts you to upload the files you want to r
 
 **Arguments**:  
 `savename`: The name you want to give the save.  
-`saveblocks`: The size of the save in saveblocks (the size in bytes will be saveblocks * 2¹⁵).  
-`savesize_mb`: The size of the save in MB.  
+`saveblocks`: The size of the save in save blocks. The size in bytes will be `saveblocks * 32768` for PS4, and `saveblocks * 65536` for PS5.  
+`savesize_mb`: The size of the save in MB, exluding system blocks. That is, this value will be converted to save blocks.  
+`system_blocks`: A nonzero value will turn the save into a COW save. It will add onto the total blocks, but more space will not be available for files.
+Argument applies only to PS5 saves.  
 `ignore_secondlayer_checks`: Choose if you want the bot to neglect checking if the files inside your save has a second layer implementation. Defaults to `False`.  
 Both `saveblocks` and `savesize_mb` represent the same concept, you must choose at least one of them. Keep in mind that `saveblocks` has priority over `savesize_mb`.  
 

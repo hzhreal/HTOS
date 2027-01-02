@@ -152,7 +152,7 @@ def _zip_unpack(src_file: str, dst_dir: str, format: str, system_blocks: int) ->
                 "Archive is missing mandatory sce_sys files!"
             )
         saveblocks = compute_saveblocks(total_size, len(il), format)
-        total_blocks = compute_total_blocks(saveblocks, system_blocks)
+        total_blocks = compute_total_blocks(format, saveblocks, system_blocks)
         if total_blocks > get_max_saveblocks(format):
             raise FileError(
                 "Unpacked archive will exceed max size!"

@@ -18,7 +18,7 @@ from utils.workspace import cleanup, init_workspace
 from utils.orbis import (
     is_valid_savedirname, validate_savedirname_path, sys_files_validator,
     sfo_ctx_create, sfo_ctx_write, sfo_format_has_bin, sfo_ctx_get_format, sfo_format_get_console,
-    obtainCUSA, fix_pfs_auth_code_info, get_max_saveblocks,
+    obtainCUSA, fix_pfs_auth_code_info, get_max_saveblocks, get_min_saveblocks,
     compute_total_blocks, compute_system_blocks, sfo_ctx_patch_blocks, resign
 )
 from utils.exceptions import OrbisError
@@ -37,19 +37,20 @@ class Createsave(TabBase):
             self.output_button = ui.button("Select output folder", on_click=self.on_output)
             self.out_label = ui.input(on_change=self.on_output_label, value=self.out_folder).props("clearable")
         self.savename = ui.input(
-            "savename",
+            "save name",
             validation={"Invalid savename!": is_valid_savedirname}
         ).classes("w-64").props("clearable")
         self.saveblocks = ui.input(
-            "Savesize (saveblocks) (priority)",
-            validation={"Invalid savesize!": lambda s: int_validation(s, 1, None)}
+            "Save size (save blocks) (priority)",
+            validation={"Invalid save blocks!": lambda s: int_validation(s, 1, None)}
         ).classes("w-64").props("clearable")
         self.savesize_mb = ui.input(
-            "Savesize (MB)",
-            validation={"Invalid savesize!": lambda s: int_validation(s, SAVESIZE_MB_MIN, SAVESIZE_MB_MAX)}
+            f"Save size (MB), min {SAVESIZE_MB_MIN}, max {SAVESIZE_MB_MAX}",
+            validation={"Invalid save size!": lambda s: int_validation(s, SAVESIZE_MB_MIN, SAVESIZE_MB_MAX)}
         ).classes("w-64").props("clearable")
-        self.system_blocks_checkbox = ui.checkbox(
-            "Use system blocks, doubles size but more space will not be available for files (PS5 only)."
+        self.system_blocks = ui.input(
+            "System blocks (PS5 only)",
+            validation={"Invalid system blocks!": lambda s: int_validation(s, 0, None)}
         )
         self.ignore_secondlayer_checks_checkbox = ui.checkbox("Ignore secondlayer checks")
         self.start_button = ui.button("Start", on_click=self.on_start)
@@ -70,8 +71,19 @@ class Createsave(TabBase):
                 savesize_mb = int(self.savesize_mb.value)
             saveblocks = None
         else:
-            ui.notify("Savesize is not set!")
+            ui.notify("Save size is not set!")
             return
+        if self.system_blocks.value:
+            if int_validation(self.system_blocks.value, 0, None):
+                if type(self.system_blocks.value) == str and self.system_blocks.value.lower().startswith("0x"):
+                    system_blocks = int(self.system_blocks.value[2:], 16)
+                else:
+                    system_blocks = int(self.system_blocks.value)
+            else:
+                ui.notify("Invalid system blocks!")
+                return
+        else:
+            system_blocks = 0
         if not is_valid_savedirname(self.savename.value):
             ui.notify("Arguments are not set!")
             return
@@ -84,7 +96,6 @@ class Createsave(TabBase):
         self.disable_buttons()
 
         savename = self.savename.value
-        system_blocks = self.system_blocks_checkbox.value
         ignore_secondlayer_checks = self.ignore_secondlayer_checks_checkbox.value
         p = self.profiles.selected_profile.copy()
         recursivity = self.settings.recursivity.value
@@ -135,8 +146,10 @@ class Createsave(TabBase):
             # elif savesize_mb:
             else:
                 saveblocks = mb_to_saveblocks(savesize_mb, format)
-            system_blocks = int(system_blocks)
-            total_blocks = compute_total_blocks(saveblocks, system_blocks)
+            min_save_blocks = get_min_saveblocks(format)
+            if saveblocks < min_save_blocks:
+                raise OrbisError(f"Min save blocks is {min_save_blocks} ({SAVESIZE_MB_MIN} MB)!")
+            total_blocks = compute_total_blocks(format, saveblocks, system_blocks, override=True)
             max_total_blocks = get_max_saveblocks(format)
             if total_blocks > max_total_blocks:
                 raise OrbisError(f"Max total blocks is {max_total_blocks} ({SAVESIZE_MB_MAX} MB)!")
@@ -216,7 +229,7 @@ class Createsave(TabBase):
         self.savename.disable()
         self.saveblocks.disable()
         self.savesize_mb.disable()
-        self.system_blocks_checkbox.disable()
+        self.system_blocks.disable()
         self.ignore_secondlayer_checks_checkbox.disable()
 
     def enable_buttons(self) -> None:
@@ -224,6 +237,6 @@ class Createsave(TabBase):
         self.savename.enable()
         self.saveblocks.enable()
         self.savesize_mb.enable()
-        self.system_blocks_checkbox.enable()
+        self.system_blocks.enable()
         self.ignore_secondlayer_checks_checkbox.enable()
 

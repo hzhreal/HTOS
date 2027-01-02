@@ -30,7 +30,7 @@ from utils.orbis import (
     obtainCUSA, validate_savedirname, validate_savedirname_path,
     sfo_ctx_create, sfo_ctx_write, sfo_ctx_get_format, sfo_format_has_bin, sfo_format_get_console,
     sfo_ctx_patch_blocks, resign, sys_files_validator, fix_pfs_auth_code_info, save_flatten,
-    get_max_saveblocks, compute_system_blocks, compute_total_blocks
+    get_max_saveblocks, get_min_saveblocks, compute_system_blocks, compute_total_blocks
 )
 from utils.exceptions import PSNIDError, FileError, OrbisError, WorkspaceError, TaskCancelledError
 from utils.instance_lock import INSTANCE_LOCK_global
@@ -41,10 +41,8 @@ SAVEBLOCKS_DESC = (
     "where blocksize=32768 (PS4) or blocksize=65536 (PS5). "
     f"Max {SAVESIZE_MB_MAX} MB."
 )
-
-f"The value you put in will determine save size (blocks * 32768 for PS4 and blocks * 65536 for PS5)."
-SAVESIZE_MB_DESC = "The value you put in will determine save size (in MB)."
-SYSBLOCKS_DESC = "If set, save size will be doubled, but more space will not be available for files (PS5 only)."
+SAVESIZE_MB_DESC = "Determines save size in MB, excluding system blocks (value will be converted to save blocks)."
+SYSBLOCKS_DESC = "Nonzero value turns save into a COW save. More space will not be available for files (PS5 only)."
 
 class CreateSave(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
@@ -60,7 +58,7 @@ class CreateSave(commands.Cog):
               savename: Option(str, description="The name of the save."),
               saveblocks: Option(int, description=SAVEBLOCKS_DESC, min_value=1, default=0),
               savesize_mb: Option(int, description=SAVESIZE_MB_DESC, min_value=SAVESIZE_MB_MIN, max_value=SAVESIZE_MB_MAX, default=0),
-              system_blocks: Option(bool, description=SYSBLOCKS_DESC, default=False),
+              system_blocks: Option(int, description=SYSBLOCKS_DESC, min_value=0, default=0),
               playstation_id: Option(str, description=PS_ID_DESC, default=""),
               shared_gd_link: Option(str, description=SHARED_GD_LINK_DESC, default=""),
               ignore_secondlayer_checks: Option(bool, description=IGNORE_SECONDLAYER_DESC, default=False)
@@ -161,8 +159,10 @@ class CreateSave(commands.Cog):
             # elif savesize_mb:
             else:
                 saveblocks = mb_to_saveblocks(savesize_mb, format)
-            system_blocks = int(system_blocks)
-            total_blocks = compute_total_blocks(saveblocks, system_blocks)
+            min_save_blocks = get_min_saveblocks(format)
+            if saveblocks < min_save_blocks:
+                raise OrbisError(f"Min save blocks is {min_save_blocks} ({SAVESIZE_MB_MIN} MB)!")
+            total_blocks = compute_total_blocks(format, saveblocks, system_blocks, override=True)
             max_total_blocks = get_max_saveblocks(format)
             if total_blocks > max_total_blocks:
                 raise OrbisError(f"Max total blocks is {max_total_blocks} ({SAVESIZE_MB_MAX} MB)!")
