@@ -9,6 +9,7 @@ import crc32c
 import mmh3
 import zlib
 import anycrc
+import xxhash
 from types import TracebackType
 
 from data.crypto.algorithms.jhash.lookup2 import JHashLookup2
@@ -54,6 +55,7 @@ class CustomCrypto:
     Rijndael = Rijndael
     MD5 = MD5
     SHA256 = SHA256
+    xxhash = xxhash
 
     def __init__(
         self,
@@ -718,7 +720,7 @@ class CustomCrypto:
         call = anycrc.CRC(width=64, poly=poly, init=init, refin=refin, refout=refout, xorout=xorout).calc
         return self._create_ctx(call, seed)
 
-    def create_ctx_mmh3_u32(self, seed: uint32 = uint32(0, "little", const=True)) -> int:
+    def create_ctx_mmh3_u32(self, seed: uint32 = uint32(0, const=True)) -> int:
         seed = uint32(seed.value, seed.ENDIANNESS)
         update_obj = mmh3.mmh3_32(seed=seed.value)
         return self._create_ctx(update_obj)
