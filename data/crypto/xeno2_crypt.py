@@ -1,15 +1,52 @@
 import aiofiles
+import os
 from data.crypto.common import CustomCrypto as CC
-from utils.type_helpers import uint8
+from data.crypto.exceptions import CryptoError
+from utils.type_helpers import uint8, uint32
 
 class Crypt_Xeno2:
     SAVE_HEADER_KEY = b"PR]-<Q9*WxHsV8rcW!JuH7k_ug:T5ApX"
     SAVE_HEADER_INITIAL_VALUE = b"_Y7]mD1ziyH#Ar=0"
     SAVE_HEADER_SIZE = 0x80
     DEC_MAGIC = b"#SAV"
+    COLLABO_PASSWORD = b"Cardrag0n6a11rot"
+    COLLABO_MAGIC = b"xv2_clb"
+
+    @staticmethod
+    def collabo_derive_key_iv(salt: bytes) -> tuple[bytes, bytes]:
+        password = Crypt_Xeno2.COLLABO_PASSWORD
+        buf = bytearray()
+        for _ in range(4):
+            x = CC.hashlib.sha256(buf + password + salt).digest()
+            buf.extend(x)
+
+        key = x
+        iv = buf[:16]
+        return key, iv
+
+    @staticmethod
+    def is_collabo(filepath: str) -> bool:
+        return os.path.basename(filepath).lower() == "collabo.dat"
 
     @staticmethod
     async def decrypt_file(filepath: str) -> None:
+        if Crypt_Xeno2.is_collabo(filepath):
+            async with CC(filepath, in_place=False) as cc:
+                salt = await cc.ext_read(0, 16)
+                key, iv = Crypt_Xeno2.collabo_derive_key_iv(salt)
+                x = bytearray(await cc.ext_read(16, 256))
+                cc.AES.new(key, cc.AES.MODE_CBC, iv=iv).decrypt(x, x)
+                try:
+                    record = bytes.fromhex(x.decode("ascii"))
+                except (UnicodeDecodeError, ValueError):
+                    raise CryptoError("Invalid save!")
+                size = uint32(record[0x14:0x14 + 4], "little").value
+                if size != 0x68:
+                    raise CryptoError("Invalid save!")
+                await cc.w_stream.write(salt)
+                await cc.w_stream.write(record)
+            return
+
         async with CC(filepath) as cc:
             aes_header = cc.AES.new(Crypt_Xeno2.SAVE_HEADER_KEY, cc.AES.MODE_CTR, initial_value=Crypt_Xeno2.SAVE_HEADER_INITIAL_VALUE, nonce=bytes())
             await cc.r_stream.seek(0x20)
@@ -32,6 +69,22 @@ class Crypt_Xeno2:
 
     @staticmethod
     async def encrypt_file(filepath: str) -> None:
+        if Crypt_Xeno2.is_collabo(filepath):
+            async with CC(filepath, in_place=False) as cc:
+                salt = await cc.ext_read(0, 16)
+                key, iv = Crypt_Xeno2.collabo_derive_key_iv(salt)
+                record = bytearray(await cc.ext_read(16, 128))
+                size = uint32(record[0x14:0x14 + 4], "little").value
+                if size != 0x68:
+                    raise CryptoError("Invalid save!")
+                h = cc.xxhash.xxh64(record[0x18:], 0x87A9D7927F5F12D1).digest()[::-1]
+                record[0x08:0x08 + 8] = h
+                x = bytearray(record.hex().upper().encode())
+                cc.AES.new(key, cc.AES.MODE_CBC, iv=iv).encrypt(x, x)
+                await cc.w_stream.write(salt)
+                await cc.w_stream.write(x)
+            return
+
         async with CC(filepath) as cc:
             aes_header = cc.AES.new(Crypt_Xeno2.SAVE_HEADER_KEY, cc.AES.MODE_CTR, initial_value=Crypt_Xeno2.SAVE_HEADER_INITIAL_VALUE, nonce=bytes())
             md5 = cc.create_ctx_md5()
@@ -75,9 +128,15 @@ class Crypt_Xeno2:
         files = await CC.obtain_files(folderpath)
         for filepath in files:
             async with aiofiles.open(filepath, "rb") as savegame:
-                await savegame.seek(0x20)
-                magic = await savegame.read(len(Crypt_Xeno2.DEC_MAGIC))
-            if magic != Crypt_Xeno2.DEC_MAGIC:
+                if Crypt_Xeno2.is_collabo(filepath):
+                    off = 0x10
+                    magic = Crypt_Xeno2.COLLABO_MAGIC
+                else:
+                    off = 0x20
+                    magic = Crypt_Xeno2.DEC_MAGIC
+                await savegame.seek(off)
+                magic_ = await savegame.read(len(magic))
+            if magic_ != magic:
                 await Crypt_Xeno2.decrypt_file(filepath)
 
     @staticmethod
@@ -85,9 +144,15 @@ class Crypt_Xeno2:
         files = await CC.obtain_files(folderpath)
         for filepath in files:
             async with aiofiles.open(filepath, "rb") as savegame:
-                await savegame.seek(0x20)
-                magic = await savegame.read(len(Crypt_Xeno2.DEC_MAGIC))
-            if magic == Crypt_Xeno2.DEC_MAGIC:
+                if Crypt_Xeno2.is_collabo(filepath):
+                    off = 0x10
+                    magic = Crypt_Xeno2.COLLABO_MAGIC
+                else:
+                    off = 0x20
+                    magic = Crypt_Xeno2.DEC_MAGIC
+                await savegame.seek(off)
+                magic_ = await savegame.read(len(magic))
+            if magic_ == magic:
                 await Crypt_Xeno2.encrypt_file(filepath)
 
     @staticmethod
